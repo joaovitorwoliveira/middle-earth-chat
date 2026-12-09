@@ -1,3 +1,3 @@
-# Guia da Terra-média
+# Middle-earth Guide
 
-Projeto pessoal em Python para responder perguntas sobre a Terra-média com fontes.
+A personal Python project that answers questions about Middle-earth with sources.
