@@ -1,17 +1,16 @@
 import concurrent.futures
 import json
 import tempfile
-import threading
 import unittest
-from http.client import HTTPConnection
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
+
+from fastapi.testclient import TestClient
 
 from guide.budget import Budget
 from guide.core import Source, answer_question
 from guide.corpus import import_sources, read_sources
-from guide.server import Handler
+from guide.server import app
 
 
 class GuideTests(unittest.TestCase):
@@ -76,22 +75,14 @@ class GuideTests(unittest.TestCase):
 
 class ServerTests(unittest.TestCase):
     def setUp(self):
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
+        self.client = TestClient(app)
 
     def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join()
+        self.client.close()
 
     def request(self, method, path, body=None):
-        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=3)
-        connection.request(method, path, body, {"Content-Type": "application/json"})
-        response = connection.getresponse()
-        data = response.read()
-        connection.close()
-        return response.status, data
+        response = self.client.request(method, path, content=body, headers={"Content-Type": "application/json"})
+        return response.status_code, response.content
 
     def test_page_is_available(self):
         status, data = self.request("GET", "/")
@@ -105,8 +96,12 @@ class ServerTests(unittest.TestCase):
         self.assertIn("configurada", json.loads(data)["error"])
 
     def test_invalid_question_is_rejected_without_api(self):
-        status, _ = self.request("POST", "/api/ask", json.dumps({"question": ""}))
-        self.assertEqual(status, 400)
+        for body in (json.dumps({"question": ""}), json.dumps({"question": " "}), json.dumps({"question": "x" * 501}), "{", "x" * 4097):
+            with self.subTest(body=body[:20]):
+                status, _ = self.request("POST", "/api/ask", body)
+                self.assertEqual(status, 400)
+        response = self.client.post("/api/ask", content='{"question":"Quem?"}', headers={"Content-Type": "text/plain"})
+        self.assertEqual(response.status_code, 400)
 
     def test_valid_question_returns_verified_citation(self):
         source = Source("Example", 123, "Frodo carried the ring.")

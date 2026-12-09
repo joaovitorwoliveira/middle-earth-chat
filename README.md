@@ -4,13 +4,16 @@ A personal Python project that answers questions in Portuguese about the Council
 
 ## Run locally
 
-Requires Python 3.12 or later. The application uses the Python standard library.
+Requires Python 3.12 or later. Create a virtual environment and install the dependencies:
 
 ```sh
-python3 -m guide.server
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn guide.server:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. The answer endpoint stays disabled until a Kimi API key, a local corpus, a persistent budget database path, and a request limit are configured. A request limit alone does not enforce a monetary account-wide spending cap. Verify the provider's spending controls and current pricing before enabling paid requests.
+Open http://127.0.0.1:8000. FastAPI's interactive API documentation is at http://127.0.0.1:8000/docs. The answer endpoint stays disabled until a Kimi API key, a local corpus, a persistent budget database path, and a request limit are configured. A request limit alone does not enforce a monetary account-wide spending cap. Verify the provider's spending controls and current pricing before enabling paid requests.
 
 ## Prepare the corpus
 
