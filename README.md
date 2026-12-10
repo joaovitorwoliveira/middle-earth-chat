@@ -1,6 +1,10 @@
 # Middle-earth Guide
 
-A personal Python project that answers questions in Portuguese about the Council of Elrond and the Fellowship of the Ring, with sources.
+Middle-earth Guide is a portfolio and learning project that explores how to build and evaluate a source-grounded AI application. It answers questions in Portuguese about the Council of Elrond and the formation of the Fellowship of the Ring.
+
+The guide uses an imported local copy of two Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. See [Sources](#sources) for attribution and current limitations.
+
+The project is under active development. Its next goals include evaluations, observability, cost tracking, security, and more sources. See the [roadmap](ROADMAP.md).
 
 ## Run with Docker
 
