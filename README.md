@@ -1,3 +1,81 @@
 # Middle-earth Guide
 
-A personal Python project that answers questions about Middle-earth with sources.
+A personal Python project that answers questions in Portuguese about the Council of Elrond and the Fellowship of the Ring, with sources.
+
+## Run with Docker
+
+Install Docker Engine and Docker Compose, then run:
+
+```sh
+docker compose up --build -d
+```
+
+Open http://127.0.0.1:8000. The application listens on the local machine only. The answer endpoint stays disabled until the source corpus, a Kimi API key, and a request limit are configured. The SQLite corpus and request counter live in the `guide_data` Docker volume, independent of any existing database on the host. The volume persists when the container is stopped or recreated. Removing it also deletes the request counter, so do not remove it while relying on the counter.
+
+Create the source JSON described below outside the repository. Import it into the volume, replacing the example path with the absolute path of your file:
+
+```sh
+docker compose run --rm -v /absolute/path/to/sources.json:/tmp/sources.json:ro guide python -m guide.corpus /tmp/sources.json /data/corpus.db
+```
+
+Keep the source file readable by the container user. Keep the API key outside the repository and image. Environment variables may be visible to users with access to the Docker daemon. A request limit alone does not enforce a monetary account-wide spending cap. Verify the provider's spending controls and current pricing before enabling paid requests or public access.
+
+After verifying those controls, configure a request limit and securely enter the API key in a Bash shell, then recreate the service:
+
+```sh
+export GUIDE_REQUEST_LIMIT=1
+read -rs MOONSHOT_API_KEY
+export MOONSHOT_API_KEY
+docker compose up -d
+unset MOONSHOT_API_KEY
+```
+
+The limit of one request is an example; choose it based on the confirmed remaining budget. Failed requests also consume a reservation. After removing the container with `docker compose down`, repeat the key and limit setup before starting it again.
+
+Stop the application with `docker compose down`. This keeps the data volume. FastAPI's interactive API documentation is at http://127.0.0.1:8000/docs.
+
+## Run without Docker
+
+Requires Python 3.12 or later. Create a virtual environment and install the dependencies:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn guide.server:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. FastAPI's interactive API documentation is at http://127.0.0.1:8000/docs. The answer endpoint stays disabled until a Kimi API key, a local corpus, a persistent budget database path, and a request limit are configured. A request limit alone does not enforce a monetary account-wide spending cap. Verify the provider's spending controls and current pricing before enabling paid requests.
+
+## Prepare the corpus
+
+Obtain the two pages through an authorized channel. Store them outside the repository in a UTF-8 JSON file. The following is example data, not source content:
+
+```json
+[
+  {"title": "The Council of Elrond", "revision": 123, "text": "Example text."},
+  {"title": "Fellowship of the Ring", "revision": 456, "text": "Example text."}
+]
+```
+
+Replace the example revision numbers and text with the pages' revision numbers and editorial text, then import them:
+
+```sh
+python3 -m guide.corpus /path/to/sources.json /path/to/corpus.db
+```
+
+Keep the JSON file and database outside the repository. The application reads the local database for each question and does not download the source pages.
+
+## Test
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+The tests use a local fake provider and do not call a paid API. The continuous integration workflow runs these tests for each pull request.
+
+## Sources
+
+The intended sources are the editorial text of the Tolkien Gateway pages [The Council of Elrond](https://tolkiengateway.net/wiki/The_Council_of_Elrond) and [Fellowship of the Ring](https://tolkiengateway.net/wiki/Fellowship_of_the_Ring). Tolkien Gateway content is available under [CC BY-SA 4.0](https://tolkiengateway.net/wiki/Tolkien_Gateway:Copyrights), unless otherwise noted. The application links to the revision recorded during import.
+
+Each answer includes source excerpts and translations when evidence is found. The application checks that excerpts occur in the retrieved text, but this check does not guarantee that the answer or translation is correct.
