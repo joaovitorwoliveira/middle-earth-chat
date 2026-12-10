@@ -9,7 +9,7 @@ from guide.budget import Budget
 from guide.core import Source, answer_question
 from guide.corpus import import_sources, read_sources
 from guide.evaluate import estimated_cost
-from guide.provider import complete_with_kimi
+from guide.provider import complete_with_kimi, translate_question_with_kimi
 from guide.server import app
 
 
@@ -109,6 +109,20 @@ def test_provider_reports_usage_without_changing_answer(monkeypatch):
     assert str(estimated_cost(recorded[0])) == '0.0000664'
 
 
+@pytest.mark.parametrize('returned, expected', [('Who carried the Ring?', 'Who carried the Ring?'), ('  Who carried it?  ', 'Who carried it?')])
+def test_translation_returns_english_question(monkeypatch, returned, expected):
+    payload = {'choices': [{'message': {'content': json.dumps({'question': returned})}}]}
+    monkeypatch.setattr('guide.provider.urlopen', lambda *args, **kwargs: io.BytesIO(json.dumps(payload).encode()))
+    assert translate_question_with_kimi('test-key', 'Quem levou o Anel?') == expected
+
+
+def test_translation_rejects_empty_response(monkeypatch):
+    payload = {'choices': [{'message': {'content': '{"question":" "}'}}]}
+    monkeypatch.setattr('guide.provider.urlopen', lambda *args, **kwargs: io.BytesIO(json.dumps(payload).encode()))
+    with pytest.raises(ValueError):
+        translate_question_with_kimi('test-key', 'Quem?')
+
+
 def test_unknown_usage_never_reports_zero_cost():
     assert estimated_cost(None) is None
     assert estimated_cost({'prompt_tokens': 10, 'completion_tokens': 3}) is None
@@ -142,12 +156,47 @@ def test_invalid_content_type_is_rejected(client):
 def test_valid_question_returns_verified_citation(client, tmp_path, monkeypatch):
     source = Source('Example', 123, 'Frodo carried the ring.')
     response = {'status': 'answered', 'answer': 'Frodo.', 'citations': [{'source': 0, 'excerpt': 'Frodo carried the ring.', 'translation': 'Frodo levou o anel.'}]}
-    for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '1'}.items():
+    for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr('guide.server.read_sources', lambda path: (source,))
-    monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: response)
+    monkeypatch.setattr('guide.server.translate_question_with_kimi', lambda key, question: 'Who carried the ring?')
+    def complete(key, question, context):
+        assert question == 'Quem levou o anel?'
+        assert context[0]['text'] == 'Frodo carried the ring.'
+        return response
+    monkeypatch.setattr('guide.server.complete_with_kimi', complete)
     first = client.post('/api/ask', json={'question': 'Quem levou o anel?'})
     second = client.post('/api/ask', json={'question': 'E depois?'})
     assert first.status_code == 200
     assert first.json()['citations'][0]['translation'] == 'Frodo levou o anel.'
     assert second.status_code == 429
+
+
+def test_translation_failure_does_not_generate_answer(client, tmp_path, monkeypatch):
+    for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
+    def fail(*args):
+        raise ValueError('Invalid translation')
+    monkeypatch.setattr('guide.server.translate_question_with_kimi', fail)
+    monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
+    assert client.post('/api/ask', json={'question': 'Quem levou o anel?'}).status_code == 503
+
+
+def test_no_retrieval_match_returns_insufficient_without_answer_call(client, tmp_path, monkeypatch):
+    for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
+    monkeypatch.setattr('guide.server.translate_question_with_kimi', lambda *args: 'Unrelated zebras')
+    monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
+    result = client.post('/api/ask', json={'question': 'Zebras?'}).json()
+    assert result['status'] == 'insufficient'
+
+
+def test_one_request_limit_blocks_answer_after_translation(client, tmp_path, monkeypatch):
+    for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '1'}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
+    monkeypatch.setattr('guide.server.translate_question_with_kimi', lambda *args: 'Who carried the ring?')
+    monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
+    assert client.post('/api/ask', json={'question': 'Quem levou o anel?'}).status_code == 429

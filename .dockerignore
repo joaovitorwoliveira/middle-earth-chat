@@ -1,5 +1,6 @@
 **
 !requirements.txt
+!requirements-search.txt
 !guide/
 !guide/*.py
 !guide/index.html
