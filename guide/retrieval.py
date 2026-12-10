@@ -2,6 +2,8 @@ import math
 import re
 from collections import Counter
 
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
 
 def terms(text):
     return re.findall(r"[^\W_]+", text.casefold())
@@ -27,8 +29,10 @@ def lexical_search(question, chunks):
 def semantic_search(question, chunks, embed):
     if not chunks:
         return []
-    vectors = list(embed([question] + [chunk.text for chunk in chunks]))
-    if len(vectors) != len(chunks) + 1 or not vectors[0]:
+    splitter = RecursiveCharacterTextSplitter(chunk_size=220, chunk_overlap=40)
+    pieces = [(chunk.id, text) for chunk in chunks for text in splitter.split_text(chunk.text)]
+    vectors = list(embed([question] + [text for _, text in pieces]))
+    if len(vectors) != len(pieces) + 1 or not vectors[0]:
         raise ValueError('Invalid embedding count or dimensions')
     query = vectors[0]
     if any(len(vector) != len(query) for vector in vectors):
@@ -38,16 +42,16 @@ def semantic_search(question, chunks, embed):
     query_norm = norm(query)
     if not query_norm:
         raise ValueError('Empty query embedding')
-    scores = []
-    for vector in vectors[1:]:
+    scores = {}
+    for (chunk_id, _), vector in zip(pieces, vectors[1:]):
         magnitude = norm(vector)
         if not magnitude:
             raise ValueError('Empty document embedding')
         score = sum(float(a) * float(b) for a, b in zip(query, vector)) / (query_norm * magnitude)
         if not math.isfinite(score):
             raise ValueError('Non-finite embedding')
-        scores.append(score)
-    return [chunks[i].id for i in sorted(range(len(chunks)), key=lambda i: (-scores[i], chunks[i].id))]
+        scores[chunk_id] = max(scores.get(chunk_id, -1.0), score)
+    return sorted(scores, key=lambda chunk_id: (-scores[chunk_id], chunk_id))
 
 
 def hybrid_search(lexical, semantic, constant=60):

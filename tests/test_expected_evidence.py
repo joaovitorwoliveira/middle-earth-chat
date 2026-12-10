@@ -11,6 +11,7 @@ def test_any_recorded_evidence_can_satisfy_retrieval(expected_indexes, hit):
     chunks = split_sources([source])
     assert len(chunks) >= 3
     case = {'id': 'fruit', 'question': 'pear', 'expected_chunk_ids': [chunks[index].id for index in expected_indexes], 'expected_source_revisions': {'Example': 7}}
-    vectors = [[1, 0]] + [[1, 0] if index == 1 else [0, 1] for index in range(len(chunks))]
-    result = next(evaluate([case], [source], lambda texts: vectors, 1))
+    def embed(texts):
+        return [[1, 0] if index == 0 or 'pear' in text else [0, 1] for index, text in enumerate(texts)]
+    result = next(evaluate([case], [source], embed, 1))
     assert result['results']['semantic']['hit'] is hit
