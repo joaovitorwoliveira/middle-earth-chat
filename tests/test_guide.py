@@ -217,6 +217,22 @@ def test_no_retrieval_match_returns_insufficient_without_answer_call(client, tmp
     assert result['status'] == 'insufficient'
 
 
+def test_question_with_missing_detail_reaches_answer_and_reports_insufficient(client, tmp_path, monkeypatch):
+    for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Elrond convened the council.')])
+    monkeypatch.setattr('guide.server.prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'What was Elrond’s Wi-Fi password?'})
+    def complete(key, question, context):
+        assert question == 'Qual era a senha do Wi-Fi de Elrond?'
+        assert context[0]['text'] == 'Elrond convened the council.'
+        return {'status': 'insufficient', 'answer': 'As fontes não informam uma senha.', 'citations': []}
+    monkeypatch.setattr('guide.server.complete_with_kimi', complete)
+    response = client.post('/api/ask', json={'question': 'Qual era a senha do Wi-Fi de Elrond?'})
+    assert response.status_code == 200
+    assert response.json()['status'] == 'insufficient'
+    assert response.json()['citations'] == []
+
+
 def test_one_request_limit_blocks_answer_after_translation(client, tmp_path, monkeypatch):
     for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '1'}.items():
         monkeypatch.setenv(name, value)
