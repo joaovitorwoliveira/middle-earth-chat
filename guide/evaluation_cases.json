@@ -154,7 +154,8 @@
     "question": "Quem liderou a Sociedade após a queda de Gandalf?",
     "review_guidance": "Check that the answer identifies Aragorn as the new leader.",
     "expected_chunk_ids": [
-      "7b029a288a48645fc58fcc911c4aed617e69b0a23a1ccf937eb5bf3b1f27161e"
+      "7b029a288a48645fc58fcc911c4aed617e69b0a23a1ccf937eb5bf3b1f27161e",
+      "6d7801e4efedf7cb8900a2ddd57d56083b44dc6aa9c852c9c5e601f672213941"
     ],
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
