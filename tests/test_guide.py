@@ -26,9 +26,16 @@ class GuideTests(unittest.TestCase):
             return {"status": "answered", "answer": "Frodo.", "citations": [{"source": 0, "excerpt": "Frodo carried the ring.", "translation": "Frodo levou o anel."}]}
 
         result = answer_question("Quem levou o anel?", self.sources, complete)
-        self.assertEqual(result["answer"], "Frodo.")
+        self.assertEqual(result["answer"], "Frodo levou o anel.")
         self.assertEqual(result["citations"][0]["excerpt"], "Frodo carried the ring.")
         self.assertIn("oldid=123", result["citations"][0]["url"])
+
+    def test_answer_does_not_include_claim_missing_from_cited_translation(self):
+        source = Source("Example", 123, "Bilbo offered to take the ring.")
+        response = {"status": "answered", "answer": "Bilbo se ofereceu, mas Gandalf recusou.", "citations": [{"source": 0, "excerpt": "Bilbo offered to take the ring.", "translation": "Bilbo se ofereceu para levar o anel."}]}
+        result = answer_question("O que Bilbo propôs?", [source], lambda q, c: response)
+        self.assertEqual(result["answer"], "Bilbo se ofereceu para levar o anel.")
+        self.assertNotIn("Gandalf", result["answer"])
 
     def test_invented_excerpt_is_rejected(self):
         response = {"status": "answered", "answer": "Frodo.", "citations": [{"source": 0, "excerpt": "Frodo invented this sentence.", "translation": "Tradução."}]}
@@ -40,6 +47,12 @@ class GuideTests(unittest.TestCase):
             result = answer_question("Pergunta?", self.sources, lambda q, c: {"status": status, "answer": "Não sei.", "citations": []})
             self.assertEqual(result["status"], status)
             self.assertEqual(result["citations"], [])
+
+    def test_partially_supported_answer_keeps_its_uncertainty(self):
+        payload = {"status": "insufficient", "answer": "Frodo levou o anel; a cor não é informada.", "citations": [{"source": 0, "excerpt": "Frodo carried the ring.", "translation": "Frodo levou o anel."}]}
+        result = answer_question("Quem levou o anel e qual sua cor?", self.sources, lambda q, c: payload)
+        self.assertIn("cor não é informada", result["answer"])
+        self.assertEqual(len(result["citations"]), 1)
 
     def test_answer_without_evidence_is_rejected(self):
         with self.assertRaises(ValueError):

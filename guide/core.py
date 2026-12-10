@@ -35,6 +35,8 @@ def validate_response(payload, sources):
         verified.append({"title": sources[index].title, "url": sources[index].url, "excerpt": excerpt, "translation": translation})
     if payload["status"] == "answered" and not verified:
         raise ValueError("An answer requires evidence")
+    if payload["status"] == "answered":
+        answer = " ".join(citation["translation"].strip() for citation in verified)
     return {"status": payload["status"], "answer": answer.strip(), "citations": verified}
 
 

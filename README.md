@@ -76,7 +76,7 @@ The tests use a local fake provider and do not call a paid API. The continuous i
 
 ## Evaluate real answers
 
-The optional evaluation sends two paid requests to Kimi using the local corpus. It checks one supported question and one without evidence, and prints the answers, citations, token usage, and an estimated cost. Review the answers and translations manually. The estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
+The optional evaluation sends three paid requests to Kimi using the local corpus. It checks two supported questions, including who volunteered to carry the Ring, and one without evidence. It prints the answers, citations, token usage, and an estimated cost. Review the answers and translations manually. The estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
 
 With `MOONSHOT_API_KEY` in the environment and an imported corpus:
 
@@ -84,10 +84,10 @@ With `MOONSHOT_API_KEY` in the environment and an imported corpus:
 python -m guide.evaluate --corpus /path/to/corpus.db --confirm-paid
 ```
 
-The evaluation uses the complete two-page corpus for each question. These two examples do not establish overall answer quality or prevent hallucinations.
+The evaluation uses the complete two-page corpus for each question. These three examples do not establish overall answer quality or prevent hallucinations.
 
 ## Sources
 
 The intended sources are the editorial text of the Tolkien Gateway pages [The Council of Elrond](https://tolkiengateway.net/wiki/The_Council_of_Elrond) and [Fellowship of the Ring](https://tolkiengateway.net/wiki/Fellowship_of_the_Ring). Tolkien Gateway content is available under [CC BY-SA 4.0](https://tolkiengateway.net/wiki/Tolkien_Gateway:Copyrights), unless otherwise noted. The application links to the revision recorded during import.
 
-Each answer includes source excerpts and translations when evidence is found. The application checks that excerpts occur in the retrieved text, but this check does not guarantee that the answer or translation is correct.
+For answers marked as supported, the displayed answer is assembled from the translations of the cited excerpts. Clarification and insufficient-evidence messages remain generated text. The application checks that excerpts occur in the retrieved text, but it does not verify whether they answer the question or whether their translations are accurate. Translations can introduce unsupported details.
