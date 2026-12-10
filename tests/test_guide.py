@@ -1,4 +1,5 @@
 import concurrent.futures
+import io
 import json
 import tempfile
 import unittest
@@ -10,6 +11,8 @@ from fastapi.testclient import TestClient
 from guide.budget import Budget
 from guide.core import Source, answer_question
 from guide.corpus import import_sources, read_sources
+from guide.evaluate import estimated_cost
+from guide.provider import complete_with_kimi
 from guide.server import app
 
 
@@ -71,6 +74,18 @@ class GuideTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 import_sources(input_path, database_path)
             self.assertFalse(database_path.exists())
+
+    def test_provider_reports_usage_without_changing_answer(self):
+        provider_response = {"choices": [{"message": {"content": '{"status":"insufficient","answer":"Não sei.","citations":[]}'}}], "usage": {"prompt_tokens": 10, "completion_tokens": 5, "prompt_tokens_details": {"cached_tokens": 2, "cache_write_tokens": 3}}}
+        recorded = []
+        with patch("guide.provider.urlopen", return_value=io.BytesIO(json.dumps(provider_response).encode())):
+            answer = complete_with_kimi("test-key", "Pergunta?", [], recorded.append)
+        self.assertEqual(answer["status"], "insufficient")
+        self.assertEqual(str(estimated_cost(recorded[0])), "0.0000664")
+
+    def test_unknown_usage_never_reports_zero_cost(self):
+        self.assertIsNone(estimated_cost(None))
+        self.assertIsNone(estimated_cost({"prompt_tokens": 10, "completion_tokens": 3}))
 
 
 class ServerTests(unittest.TestCase):
