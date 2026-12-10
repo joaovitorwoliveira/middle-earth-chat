@@ -9,6 +9,9 @@ services:
       GUIDE_REQUEST_LIMIT: ${GUIDE_REQUEST_LIMIT:-}
       MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
       GUIDE_TRACE_CONSOLE: ${GUIDE_TRACE_CONSOLE:-0}
+      GUIDE_TRACE_DATADOG: ${GUIDE_TRACE_DATADOG:-0}
+      DD_SITE: ${DD_SITE:-}
+      DD_API_KEY: ${DD_API_KEY:-}
     volumes:
       - guide_data:/data
 
