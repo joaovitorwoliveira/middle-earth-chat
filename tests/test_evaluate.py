@@ -50,6 +50,15 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual("".join(chunk.text for chunk in first), source.text)
         self.assertNotEqual(first[0].id, split_sources([Source("Example", 124, source.text)])[0].id)
 
+    def test_citation_can_span_chunk_boundaries(self):
+        source = Source("Example", 123, "Frodo " * 100 + "Bilbo " * 100)
+        chunks = split_sources([source])
+        boundary = chunks[0].end
+        excerpt = source.text[boundary - 20:boundary + 20]
+        ids = evaluate.cited_chunk_ids([{"title": source.title, "excerpt": excerpt}], [source], chunks)
+        self.assertIn(chunks[0].id, ids)
+        self.assertIn(chunks[1].id, ids)
+
     def test_unknown_case_is_rejected_before_loading_corpus(self):
         args = ["evaluate", "--corpus", "unused", "--case", "missing", "--confirm-paid"]
         with patch("sys.argv", args), patch("guide.evaluate.read_sources") as read, contextlib.redirect_stderr(io.StringIO()):

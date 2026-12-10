@@ -27,6 +27,21 @@ def estimated_cost(usage):
     return (Decimal(prompt - cached) * 2 + Decimal(cached) * Decimal("0.2") + Decimal(output) * 10) / 1000000
 
 
+def cited_chunk_ids(citations, sources, chunks):
+    ids = set()
+    for citation in citations:
+        for source in sources:
+            if source.title != citation["title"]:
+                continue
+            excerpt = citation["excerpt"]
+            position = source.text.find(excerpt)
+            while position >= 0:
+                end = position + len(excerpt)
+                ids.update(chunk.id for chunk in chunks if chunk.title == source.title and chunk.start < end and chunk.end > position)
+                position = source.text.find(excerpt, position + 1)
+    return sorted(ids)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run selected paid Kimi evaluation questions")
     parser.add_argument("--corpus", required=True)
@@ -61,7 +76,7 @@ def main():
             result = answer_question(question, sources, lambda q, c: complete_with_kimi(api_key, q, c, usage.append))
             cost = estimated_cost(usage[0]) if usage else None
             totals.append(cost)
-            cited_ids = sorted({chunk.id for citation in result["citations"] for chunk in chunks if citation["title"] == chunk.title and citation["excerpt"] in chunk.text})
+            cited_ids = cited_chunk_ids(result["citations"], sources, chunks)
             expected_ids = case.get("expected_chunk_ids")
             citation_match = bool(set(cited_ids) & set(expected_ids)) if expected_ids is not None else None
             if citation_match is not None:
