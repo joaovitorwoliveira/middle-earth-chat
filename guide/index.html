@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guia da Terra-média</title>
+  <style>
+    :root { color-scheme: light; font-family: Georgia, serif; color: #28291f; background: #f5f1e7; }
+    body { max-width: 720px; margin: 0 auto; padding: 48px 24px; line-height: 1.6; }
+    h1 { line-height: 1.15; font-size: clamp(2rem, 6vw, 3.4rem); margin-bottom: 12px; }
+    .label { color: #566047; font: 700 0.8rem sans-serif; text-transform: uppercase; letter-spacing: .12em; }
+    .intro { color: #57594d; max-width: 58ch; }
+    form, article { margin-top: 32px; padding: 24px; background: #fffdf7; border: 1px solid #ded8c8; border-radius: 8px; }
+    label { display: block; font-weight: bold; margin-bottom: 8px; }
+    textarea { box-sizing: border-box; width: 100%; min-height: 110px; padding: 12px; font: 1rem sans-serif; border: 1px solid #a9ad9f; border-radius: 4px; resize: vertical; }
+    button { margin-top: 12px; background: #40583e; color: white; border: 0; border-radius: 4px; padding: 12px 18px; font-weight: bold; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    blockquote { margin: 16px 0; padding-left: 16px; border-left: 3px solid #aab59a; }
+    a { color: #2d5e4a; overflow-wrap: anywhere; }
+    .muted { color: #66685e; font-size: .9rem; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <p class="label">Um guia com fontes</p>
+  <h1>Guia da Terra-média</h1>
+  <p class="intro">Pergunte sobre o Conselho de Elrond e a formação da Sociedade do Anel. As respostas usam duas páginas do Tolkien Gateway.</p>
+  <form id="form">
+    <label for="question">Qual é a tua pergunta?</label>
+    <textarea id="question" maxlength="500" required placeholder="Quem ficou encarregado de levar o Um Anel?"></textarea>
+    <button id="submit" type="submit">Consultar o guia</button>
+    <p class="muted">O guia pode informar quando não encontra evidência suficiente.</p>
+  </form>
+  <article id="result" hidden aria-live="polite"></article>
+  <p class="muted">Textos editoriais do Tolkien Gateway, licenciados sob <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Consulte os links para as revisões usadas.</p>
+  <script>
+    const form = document.querySelector('#form');
+    const result = document.querySelector('#result');
+    const button = document.querySelector('#submit');
+    const add = (parent, tag, text) => { const item = document.createElement(tag); item.textContent = text; parent.append(item); return item; };
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      result.hidden = false;
+      result.replaceChildren();
+      add(result, 'p', 'Consultando as fontes...');
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: document.querySelector('#question').value }) });
+        const data = await response.json();
+        result.replaceChildren();
+        if (!response.ok) { add(result, 'p', data.error || 'Não foi possível consultar o guia.'); return; }
+        add(result, 'h2', 'Resposta');
+        add(result, 'p', data.answer);
+        for (const citation of data.citations) {
+          add(result, 'h3', 'Fonte');
+          const link = add(result, 'a', citation.title); link.href = citation.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          add(result, 'p', 'Trecho original');
+          add(result, 'blockquote', citation.excerpt);
+          add(result, 'p', 'Tradução');
+          add(result, 'blockquote', citation.translation);
+        }
+      } catch { result.replaceChildren(); add(result, 'p', 'Não foi possível consultar o guia agora.'); }
+      finally { button.disabled = false; }
+    });
+  </script>
+</body>
+</html>
