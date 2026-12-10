@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from guide.core import answer_question
+from guide.chunks import split_sources
 from guide.corpus import read_sources
 from guide.provider import complete_with_kimi
 
@@ -43,6 +44,13 @@ def main():
         parser.error("MOONSHOT_API_KEY is required")
     sources = read_sources(args.corpus)
     source_revisions = [{"title": source.title, "revision": source.revision} for source in sources]
+    revisions = {source.title: source.revision for source in sources}
+    chunks = split_sources(sources)
+    available_ids = {chunk.id for chunk in chunks}
+    for case_id in args.case:
+        case = by_id[case_id]
+        if case.get("expected_source_revisions") != revisions or not set(case.get("expected_chunk_ids", [])) <= available_ids:
+            parser.error("Case references do not match the corpus revisions or chunks")
     totals = []
     for case_id in args.case:
         case = by_id[case_id]
@@ -52,7 +60,10 @@ def main():
             result = answer_question(question, sources, lambda q, c: complete_with_kimi(api_key, q, c, usage.append))
             cost = estimated_cost(usage[0]) if usage else None
             totals.append(cost)
-            print(json.dumps({"case_id": case_id, "question": question, "source_revisions": source_revisions, "review_guidance": case["review_guidance"], "result": result, "usage": usage[0] if usage else None, "estimated_usd": str(cost) if cost is not None else None, "manual_review_required": True}, ensure_ascii=False), flush=True)
+            cited_ids = sorted({chunk.id for citation in result["citations"] for chunk in chunks if citation["title"] == chunk.title and citation["excerpt"] in chunk.text})
+            expected_ids = case.get("expected_chunk_ids")
+            citation_match = bool(set(cited_ids) & set(expected_ids)) if expected_ids is not None else None
+            print(json.dumps({"case_id": case_id, "question": question, "source_revisions": source_revisions, "review_guidance": case["review_guidance"], "result": result, "cited_chunk_ids": cited_ids, "expected_chunk_ids": expected_ids, "citation_match": citation_match, "usage": usage[0] if usage else None, "estimated_usd": str(cost) if cost is not None else None, "manual_review_required": True}, ensure_ascii=False), flush=True)
         except (ValueError, KeyError, OSError, TypeError) as error:
             print(json.dumps({"case_id": case_id, "question": question, "error_type": type(error).__name__, "usage": usage[0] if usage else None}, ensure_ascii=False), flush=True)
             return 1
