@@ -4,7 +4,7 @@ import json
 from guide.chunks import split_sources
 from guide.corpus import read_sources
 from guide.evaluate import CASES_PATH
-from guide.retrieval import hybrid_search, lexical_search, semantic_search
+from guide.retrieval import english_lexical_search, hybrid_search, lexical_search, semantic_search
 
 
 def evaluate(cases, sources, embed, k):
@@ -23,6 +23,8 @@ def evaluate(cases, sources, embed, k):
         lexical = lexical_search(case['question'], chunks)
         semantic = semantic_search(case['question'], chunks, embed)
         rankings = {'lexical': lexical, 'semantic': semantic, 'hybrid': hybrid_search(lexical, semantic)}
+        if case.get('english_question'):
+            rankings['english_lexical'] = english_lexical_search(case['english_question'], chunks)
         expected = set(case['expected_chunk_ids'])
         yield {'case_id': case['id'], 'expected_chunk_ids': case['expected_chunk_ids'], 'k': k,
                'results': {name: {'chunk_ids': ranking[:k], 'hit': bool(expected.intersection(ranking[:k])),
@@ -48,7 +50,9 @@ def main():
     for record in records:
         print(json.dumps(record, ensure_ascii=False))
     print(json.dumps({'evaluated': len(records), 'excluded_without_expected_chunks': len(cases) - len(records),
-                      'hits': {name: sum(record['results'][name]['hit'] for record in records) for name in ('lexical', 'semantic', 'hybrid')}}))
+                      'hits': {name: sum(record['results'][name]['hit'] for record in records) for name in ('lexical', 'semantic', 'hybrid')},
+                      'english_lexical': {'evaluated': sum('english_lexical' in record['results'] for record in records),
+                                          'hits': sum(record['results']['english_lexical']['hit'] for record in records if 'english_lexical' in record['results'])}}))
 
 
 if __name__ == '__main__':

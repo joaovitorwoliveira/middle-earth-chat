@@ -11,7 +11,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Who was the bearer of the One Ring in the Fellowship?"
   },
   {
     "id": "bilbo-offer",
@@ -24,7 +25,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Who volunteered to carry the One Ring?"
   },
   {
     "id": "bilbo-gandalf",
@@ -67,7 +69,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "What was the goal of the Fellowship of the Ring?"
   },
   {
     "id": "fellowship-leader",
@@ -81,7 +84,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Who initially led the Fellowship of the Ring?"
   },
   {
     "id": "ring-gimli",
@@ -94,7 +98,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Where did Gimli come from?"
   },
   {
     "id": "gollum-capture",
@@ -107,7 +112,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Who captured Gollum, and to whom was he handed over?"
   },
   {
     "id": "elrond-destroy",
@@ -120,7 +126,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Where did Elrond say the Ring should be taken to be destroyed?"
   },
   {
     "id": "boromir-death",
@@ -133,7 +140,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "What happened to Boromir while he was trying to protect Merry and Pippin?"
   },
   {
     "id": "shadowfax",
@@ -146,7 +154,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "What was the name of the horse chosen by Gandalf in Rohan?"
   },
   {
     "id": "successor",
@@ -160,7 +169,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Who led the Fellowship after Gandalf's fall?"
   },
   {
     "id": "moria",
@@ -173,7 +183,8 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Where did Gandalf insist that the Fellowship should pass through?"
   },
   {
     "id": "ring-sauron",
@@ -186,6 +197,7 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "english_question": "Who cut the Ring from Sauron's hand?"
   }
 ]
