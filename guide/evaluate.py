@@ -12,6 +12,7 @@ from guide.provider import complete_with_kimi
 CASES = (
     ("Quem aceitou levar o Um Anel para ser destruído?", "answered", "frodo"),
     ("Qual era a senha do Wi-Fi de Elrond?", "insufficient", None),
+    ("Quem se ofereceu para levar o Um Anel?", "answered", "bilbo"),
 )
 
 
@@ -29,12 +30,12 @@ def estimated_cost(usage):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run two paid Kimi evaluation questions")
+    parser = argparse.ArgumentParser(description="Run three paid Kimi evaluation questions")
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--confirm-paid", action="store_true")
     args = parser.parse_args()
     if not args.confirm_paid:
-        parser.error("Pass --confirm-paid to explicitly run two paid requests")
+        parser.error("Pass --confirm-paid to explicitly run three paid requests")
     api_key = os.environ.get("MOONSHOT_API_KEY")
     if not api_key:
         parser.error("MOONSHOT_API_KEY is required")
