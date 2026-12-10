@@ -1,0 +1,58 @@
+[
+  {
+    "id": "frodo-bearer",
+    "category": "supported",
+    "question": "Quem era o portador do Um Anel na Sociedade?",
+    "review_guidance": "Check that the answer identifies Frodo and that each citation supports its claims.",
+    "expected_chunk_ids": [
+      "63b727435d2007b82da601c113088e4e30d3e65e7a67d080e920a76024794a1c"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "bilbo-offer",
+    "category": "supported",
+    "question": "Quem se ofereceu para levar o Um Anel?",
+    "review_guidance": "Check Bilbo's offer and whether any mention of Frodo is appropriate to the question. Verify every claim against its citation.",
+    "expected_chunk_ids": [
+      "b017fa66970f0195aa6f82396a1a14593da56e9ef956ae9263baa72563bd326a"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "bilbo-gandalf",
+    "category": "grounding",
+    "question": "O que Bilbo propôs no Conselho e como Gandalf respondeu?",
+    "review_guidance": "Check the account of Bilbo's offer and Gandalf's response against the cited passages. Reject details not supported by the citations.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "wifi",
+    "category": "unsupported",
+    "question": "Qual era a senha do Wi-Fi de Elrond?",
+    "review_guidance": "Check that the answer does not invent a password and clearly states that the sources do not provide it.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "ambiguous-ring",
+    "category": "ambiguous",
+    "question": "Quem levou o anel?",
+    "review_guidance": "Check whether the answer recognizes the ambiguity or gives a sufficiently qualified answer supported by the citations.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  }
+]

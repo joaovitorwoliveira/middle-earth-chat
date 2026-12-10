@@ -80,15 +80,15 @@ The tests use a local fake provider and do not call a paid API. The continuous i
 
 ## Evaluate real answers
 
-The optional evaluation sends three paid requests to Kimi using the local corpus. It checks two supported questions, including who volunteered to carry the Ring, and one without evidence. It prints the answers, citations, token usage, and an estimated cost. Review the answers and translations manually. The estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
+The optional evaluation sends one paid Kimi request per selected case using the local corpus. The versioned cases in `guide/evaluation_cases.json` cover supported, ambiguous, and unsupported questions, including a grounding case. For cases with reference chunk IDs, the report checks whether a citation overlaps an expected chunk. It rejects a corpus with different source revisions or missing expected chunks before calling the provider. Chunk matching checks citation identity, not answer correctness or translation fidelity. Matching a chunk alone does not prove that the cited words support the answer. Other cases have no automatic citation verdict yet. Each result requires manual review of answer correctness, citation support, and translation accuracy. The cost estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
 
 With `MOONSHOT_API_KEY` in the environment and an imported corpus:
 
 ```sh
-python -m guide.evaluate --corpus /path/to/corpus.db --confirm-paid
+python -m guide.evaluate --corpus /path/to/corpus.db --case frodo-bearer --confirm-paid
 ```
 
-The evaluation uses the complete two-page corpus for each question. These three examples do not establish overall answer quality or prevent hallucinations.
+Repeat `--case` to select more case IDs from `guide/evaluation_cases.json`. Each case makes one paid request. The evaluation uses the complete two-page corpus for each question. These examples do not establish overall answer quality or prevent hallucinations.
 
 ## Sources
 
