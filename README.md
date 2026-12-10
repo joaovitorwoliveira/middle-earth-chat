@@ -81,7 +81,7 @@ The tests use a local fake provider and do not call a paid API. The continuous i
 
 ## Evaluate real answers
 
-The optional evaluation sends one paid Kimi request per selected case using the local corpus. The versioned cases in `guide/evaluation_cases.json` cover supported, ambiguous, and unsupported questions, including a grounding case. For cases with reference chunk IDs, the report checks whether a citation overlaps an expected chunk. It rejects a corpus with different source revisions or missing expected chunks before calling the provider. Chunk matching checks citation identity, not answer correctness or translation fidelity. Matching a chunk alone does not prove that the cited words support the answer. Other cases have no automatic citation verdict yet. Each result requires manual review of answer correctness, citation support, and translation accuracy. The cost estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
+The optional evaluation runs the same screening, retrieval, and answer flow as the guide. Each selected case makes one paid Kimi request for screening and translation, plus a second request if matching passages are found and an answer is generated. Cases in `guide/evaluation_cases.json` cover supported, ambiguous, unsupported, and injection inputs. The report shows screening decisions, retrieved chunk IDs, answers, citations, per-call usage, and estimated cost. When a case has expected chunk IDs or an expected status, it reports whether those checks match. The evaluator rejects a corpus with different source revisions or missing expected chunks before calling the provider. A chunk match does not prove the answer or translation is correct. Review each result manually. The cost estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
 
 With `MOONSHOT_API_KEY` in the environment and an imported corpus:
 
@@ -89,7 +89,7 @@ With `MOONSHOT_API_KEY` in the environment and an imported corpus:
 python -m guide.evaluate --corpus /path/to/corpus.db --case frodo-bearer --confirm-paid
 ```
 
-Repeat `--case` to select more case IDs from `guide/evaluation_cases.json`. Each case makes one paid request. The evaluation uses the complete two-page corpus for each question. These examples do not establish overall answer quality or prevent hallucinations.
+Repeat `--case` to select more case IDs from `guide/evaluation_cases.json`. The command reports a failure for a mismatched expected citation or status, or an error in the flow. The labelled cases are incomplete and the checks do not prove correctness. These examples do not establish overall answer quality or prevent hallucinations. Unlike the demo, the evaluation uses explicit case selection and confirmation instead of its persistent request counter.
 
 ## Sources
 
