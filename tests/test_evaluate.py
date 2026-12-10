@@ -31,6 +31,18 @@ class EvaluationTests(unittest.TestCase):
         self.assertNotIn("passed", records[0])
         self.assertEqual(records[1]["completed"], 1)
 
+    def test_wrong_citation_fails_the_objective_check(self):
+        source = Source("Example", 123, "Frodo " * 100 + "Bilbo " * 100)
+        chunks = split_sources([source])
+        case = {"id": "case", "question": "Quem?", "review_guidance": "Review.", "expected_source_revisions": {"Example": 123}, "expected_chunk_ids": [chunks[0].id]}
+        response = {"status": "answered", "answer": "Frodo.", "citations": [{"title": "Example", "excerpt": chunks[1].text}]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "cases.json"
+            path.write_text(json.dumps([case]), encoding="utf-8")
+            args = ["evaluate", "--corpus", "unused", "--case", "case", "--confirm-paid"]
+            with patch.object(evaluate, "CASES_PATH", path), patch("sys.argv", args), patch.dict("os.environ", {"MOONSHOT_API_KEY": "fake"}), patch("guide.evaluate.read_sources", return_value=[source]), patch("guide.evaluate.answer_question", return_value=response), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(evaluate.main(), 1)
+
     def test_chunks_are_reproducible_and_revision_sensitive(self):
         source = Source("Example", 123, "Frodo carried the ring. " * 50)
         first = split_sources([source])

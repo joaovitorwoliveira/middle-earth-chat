@@ -52,6 +52,7 @@ def main():
         if case.get("expected_source_revisions") != revisions or not set(case.get("expected_chunk_ids", [])) <= available_ids:
             parser.error("Case references do not match the corpus revisions or chunks")
     totals = []
+    citation_checks = []
     for case_id in args.case:
         case = by_id[case_id]
         question = case["question"]
@@ -63,13 +64,15 @@ def main():
             cited_ids = sorted({chunk.id for citation in result["citations"] for chunk in chunks if citation["title"] == chunk.title and citation["excerpt"] in chunk.text})
             expected_ids = case.get("expected_chunk_ids")
             citation_match = bool(set(cited_ids) & set(expected_ids)) if expected_ids is not None else None
+            if citation_match is not None:
+                citation_checks.append(citation_match)
             print(json.dumps({"case_id": case_id, "question": question, "source_revisions": source_revisions, "review_guidance": case["review_guidance"], "result": result, "cited_chunk_ids": cited_ids, "expected_chunk_ids": expected_ids, "citation_match": citation_match, "usage": usage[0] if usage else None, "estimated_usd": str(cost) if cost is not None else None, "manual_review_required": True}, ensure_ascii=False), flush=True)
         except (ValueError, KeyError, OSError, TypeError) as error:
             print(json.dumps({"case_id": case_id, "question": question, "error_type": type(error).__name__, "usage": usage[0] if usage else None}, ensure_ascii=False), flush=True)
             return 1
     total = str(sum(totals, Decimal(0))) if all(cost is not None for cost in totals) else None
     print(json.dumps({"completed": len(args.case), "estimated_usd": total, "note": "Execution completed; answers require manual review. Estimated cost excludes taxes; verify provider billing."}), flush=True)
-    return 0
+    return 0 if all(citation_checks) else 1
 
 
 if __name__ == "__main__":
