@@ -8,6 +8,7 @@ services:
       GUIDE_BUDGET_PATH: /data/budget.db
       GUIDE_REQUEST_LIMIT: ${GUIDE_REQUEST_LIMIT:-}
       MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
+      GUIDE_TRACE_CONSOLE: ${GUIDE_TRACE_CONSOLE:-0}
     volumes:
       - guide_data:/data
 
