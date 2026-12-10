@@ -73,7 +73,8 @@ Keep the JSON file and database outside the repository. The application reads th
 ## Test
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 -m pip install -r requirements-test.txt
+python3 -m pytest tests -v
 ```
 
 The tests use a local fake provider and do not call a paid API. The continuous integration workflow runs these tests for each pull request.
@@ -105,4 +106,4 @@ python -m pip install -r requirements-retrieval.txt
 python -m guide.evaluate_retrieval --corpus /path/to/corpus.db --k 5
 ```
 
-The first run downloads the `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` model. No paid API is called. Use `--model-cache /path/to/cache` to select its cache. The report includes the top chunk IDs and whether at least one expected ID was retrieved, per method and case. Cases without expected IDs are excluded and counted. The corpus must match the recorded revisions and chunks. Two labelled cases are too few to establish general retrieval quality; a hit does not prove that a generated answer is correct or supported.
+The first run downloads the `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` model. No paid API is called. Use `--model-cache /path/to/cache` to select its cache. The report includes the top chunk IDs and whether at least one expected ID was retrieved, per method and case. Cases without expected IDs are excluded and counted. The corpus must match the recorded revisions and chunks. The labelled cases are a small, manually selected sample, not an exhaustive set of relevant chunks; a hit does not prove that a generated answer is correct or supported.
