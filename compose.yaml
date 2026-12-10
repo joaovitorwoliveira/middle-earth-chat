@@ -1,0 +1,15 @@
+services:
+  guide:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      GUIDE_CORPUS_PATH: /data/corpus.db
+      GUIDE_BUDGET_PATH: /data/budget.db
+      GUIDE_REQUEST_LIMIT: ${GUIDE_REQUEST_LIMIT:-}
+      MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
+    volumes:
+      - guide_data:/data
+
+volumes:
+  guide_data:
