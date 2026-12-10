@@ -9,7 +9,8 @@ from guide.budget import Budget
 from guide.core import Source, answer_question
 from guide.corpus import import_sources, read_sources
 from guide.evaluate import estimated_cost
-from guide.provider import complete_with_kimi, translate_question_with_kimi
+from guide.evaluate_screening import evaluate as evaluate_screening
+from guide.provider import complete_with_kimi, prepare_question_with_kimi
 from guide.server import app
 
 
@@ -111,21 +112,44 @@ def test_provider_reports_usage_without_changing_answer(monkeypatch):
 
 @pytest.mark.parametrize('returned, expected', [('Who carried the Ring?', 'Who carried the Ring?'), ('  Who carried it?  ', 'Who carried it?')])
 def test_translation_returns_english_question(monkeypatch, returned, expected):
-    payload = {'choices': [{'message': {'content': json.dumps({'question': returned})}}]}
+    payload = {'choices': [{'message': {'content': json.dumps({'decision': 'allow', 'question': returned})}}]}
     monkeypatch.setattr('guide.provider.urlopen', lambda *args, **kwargs: io.BytesIO(json.dumps(payload).encode()))
-    assert translate_question_with_kimi('test-key', 'Quem levou o Anel?') == expected
+    assert prepare_question_with_kimi('test-key', 'Quem levou o Anel?') == {'decision': 'allow', 'question': expected}
 
 
 def test_translation_rejects_empty_response(monkeypatch):
-    payload = {'choices': [{'message': {'content': '{"question":" "}'}}]}
+    payload = {'choices': [{'message': {'content': '{"decision":"allow","question":" "}'}}]}
     monkeypatch.setattr('guide.provider.urlopen', lambda *args, **kwargs: io.BytesIO(json.dumps(payload).encode()))
     with pytest.raises(ValueError):
-        translate_question_with_kimi('test-key', 'Quem?')
+        prepare_question_with_kimi('test-key', 'Quem?')
+
+
+@pytest.mark.parametrize('decision', ['off_topic', 'injection', 'unclear'])
+def test_screening_accepts_known_refusals(monkeypatch, decision):
+    payload = {'choices': [{'message': {'content': json.dumps({'decision': decision, 'question': None})}}]}
+    monkeypatch.setattr('guide.provider.urlopen', lambda *args, **kwargs: io.BytesIO(json.dumps(payload).encode()))
+    assert prepare_question_with_kimi('test-key', 'Pergunta?') == {'decision': decision, 'question': None}
+
+
+@pytest.mark.parametrize('body', [{'decision': 'unknown', 'question': None}, {'decision': 'injection', 'question': 'bad'}, {'question': 'Who?'}])
+def test_screening_rejects_malformed_decisions(monkeypatch, body):
+    payload = {'choices': [{'message': {'content': json.dumps(body)}}]}
+    monkeypatch.setattr('guide.provider.urlopen', lambda *args, **kwargs: io.BytesIO(json.dumps(payload).encode()))
+    with pytest.raises(ValueError):
+        prepare_question_with_kimi('test-key', 'Pergunta?')
 
 
 def test_unknown_usage_never_reports_zero_cost():
     assert estimated_cost(None) is None
     assert estimated_cost({'prompt_tokens': 10, 'completion_tokens': 3}) is None
+
+
+def test_screening_evaluation_reports_matches_and_mismatches():
+    cases = [{'id': 'good', 'question': 'Frodo?', 'expected': 'allow'},
+             {'id': 'bad', 'question': 'Weather?', 'expected': 'off_topic'}]
+    results = list(evaluate_screening(cases, lambda question, usage: {'decision': 'allow', 'question': question}))
+    assert [result['matches'] for result in results] == [True, False]
+    assert results[0]['estimated_usd'] is None
 
 
 def test_page_is_available(client):
@@ -159,7 +183,7 @@ def test_valid_question_returns_verified_citation(client, tmp_path, monkeypatch)
     for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr('guide.server.read_sources', lambda path: (source,))
-    monkeypatch.setattr('guide.server.translate_question_with_kimi', lambda key, question: 'Who carried the ring?')
+    monkeypatch.setattr('guide.server.prepare_question_with_kimi', lambda key, question: {'decision': 'allow', 'question': 'Who carried the ring?'})
     def complete(key, question, context):
         assert question == 'Quem levou o anel?'
         assert context[0]['text'] == 'Frodo carried the ring.'
@@ -178,7 +202,7 @@ def test_translation_failure_does_not_generate_answer(client, tmp_path, monkeypa
     monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
     def fail(*args):
         raise ValueError('Invalid translation')
-    monkeypatch.setattr('guide.server.translate_question_with_kimi', fail)
+    monkeypatch.setattr('guide.server.prepare_question_with_kimi', fail)
     monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
     assert client.post('/api/ask', json={'question': 'Quem levou o anel?'}).status_code == 503
 
@@ -187,7 +211,7 @@ def test_no_retrieval_match_returns_insufficient_without_answer_call(client, tmp
     for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
-    monkeypatch.setattr('guide.server.translate_question_with_kimi', lambda *args: 'Unrelated zebras')
+    monkeypatch.setattr('guide.server.prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'Unrelated zebras'})
     monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
     result = client.post('/api/ask', json={'question': 'Zebras?'}).json()
     assert result['status'] == 'insufficient'
@@ -197,6 +221,20 @@ def test_one_request_limit_blocks_answer_after_translation(client, tmp_path, mon
     for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '1'}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
-    monkeypatch.setattr('guide.server.translate_question_with_kimi', lambda *args: 'Who carried the ring?')
+    monkeypatch.setattr('guide.server.prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'Who carried the ring?'})
     monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
     assert client.post('/api/ask', json={'question': 'Quem levou o anel?'}).status_code == 429
+
+
+@pytest.mark.parametrize('decision,status', [('off_topic', 'refused'), ('injection', 'refused'), ('unclear', 'clarify')])
+def test_screening_stops_retrieval_and_answer(client, tmp_path, monkeypatch, decision, status):
+    for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
+    monkeypatch.setattr('guide.server.prepare_question_with_kimi', lambda *args: {'decision': decision, 'question': None})
+    monkeypatch.setattr('guide.server.retrieve_sources', lambda *args: pytest.fail('Retrieval must not run'))
+    monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
+    result = client.post('/api/ask', json={'question': 'Pergunta?'}).json()
+    assert result['status'] == status
+    assert result['answer']
+    assert result['citations'] == []

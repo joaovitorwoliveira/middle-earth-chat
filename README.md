@@ -34,7 +34,7 @@ docker compose up -d
 unset MOONSHOT_API_KEY
 ```
 
-The limit of two provider requests is an example; a question with matching evidence uses one request for translation and one for the answer. A question without matching evidence uses only the translation request. Failed requests also consume a reservation. Choose the limit based on the confirmed remaining budget. After removing the container with `docker compose down`, repeat the key and limit setup before starting it again.
+The limit of two provider requests is an example; a question with matching evidence uses one request for screening and translation and one for the answer. A rejected question or one without matching evidence uses only the first request. Failed requests also consume a reservation. Choose the limit based on the confirmed remaining budget. After removing the container with `docker compose down`, repeat the key and limit setup before starting it again.
 
 Stop the application with `docker compose down`. This keeps the data volume. FastAPI's interactive API documentation is at http://127.0.0.1:8000/docs.
 
@@ -95,9 +95,19 @@ Repeat `--case` to select more case IDs from `guide/evaluation_cases.json`. Each
 
 The intended sources are the editorial text of the Tolkien Gateway pages [The Council of Elrond](https://tolkiengateway.net/wiki/The_Council_of_Elrond) and [Fellowship of the Ring](https://tolkiengateway.net/wiki/Fellowship_of_the_Ring). Tolkien Gateway content is available under [CC BY-SA 4.0](https://tolkiengateway.net/wiki/Tolkien_Gateway:Copyrights), unless otherwise noted. The application links to the revision recorded during import.
 
-The guide translates each question into English, searches the local corpus for up to ten matching chunks, and gives those chunks and the original question to the answer model. If search finds no matching chunks, the guide reports insufficient evidence without requesting an answer. Translation can distort a question, and search can miss useful context or return irrelevant chunks. This preparation step is not a guardrail against prompt injection or out-of-scope questions.
+The guide first asks Kimi to classify the input and translate permitted questions into English. It rejects unrelated requests and attempts to change its instructions, and asks for clarification when intent is unclear. It searches the local corpus for up to ten matching chunks and gives them and the original question to the answer model. If search finds no matching chunks, the guide reports insufficient evidence without requesting an answer. A failed or invalid screening result stops the request. This model-based screening is fallible: attacks can pass through and legitimate questions can be rejected. It is not a security boundary or a guarantee against prompt injection. Translation can distort a question, and search can miss useful context or return irrelevant chunks.
 
 For answers marked as supported, the displayed answer is assembled from the translations of the cited excerpts. Clarification and insufficient-evidence messages remain generated text. The application checks that excerpts occur in the retrieved text, but it does not verify whether they answer the question or whether their translations are accurate. Translations can introduce unsupported details.
+
+### Screening evaluation
+
+The optional screening evaluation sends one paid Kimi request per selected case. It reports expected and actual classifications, translated questions, token usage, and estimated cost. CI does not run it. With `MOONSHOT_API_KEY` in the environment:
+
+```sh
+python -m guide.evaluate_screening --case bilbo --case override --confirm-paid
+```
+
+Select case IDs from `guide/screening_cases.json`; repeat `--case` for each one. These examples are a small, hand-written sample and cannot establish security or general classification accuracy. Check the translation and provider billing separately.
 
 ### Retrieval experiment
 
