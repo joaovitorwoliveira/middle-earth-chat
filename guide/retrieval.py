@@ -4,6 +4,8 @@ from collections import Counter
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from snowballstemmer import stemmer
+from guide.chunks import split_sources
+from guide.core import Source
 
 
 ENGLISH_STOP_WORDS = frozenset('a an and are as at be by did do for from had has he her his in into is it its of on or that the their them there they this through to was were what where which who whom why with would'.split())
@@ -22,6 +24,13 @@ def english_lexical_search(question, chunks):
     def english_terms(text):
         return ENGLISH_STEMMER.stemWords([term for term in terms(text) if term not in ENGLISH_STOP_WORDS])
     return rank_lexical(question, chunks, english_terms)
+
+
+def retrieve_sources(question, sources, limit=10):
+    chunks = split_sources(sources)
+    by_id = {chunk.id: chunk for chunk in chunks}
+    return [Source(by_id[chunk_id].title, by_id[chunk_id].revision, by_id[chunk_id].text)
+            for chunk_id in english_lexical_search(question, chunks)[:limit]]
 
 
 def rank_lexical(question, chunks, tokenize):

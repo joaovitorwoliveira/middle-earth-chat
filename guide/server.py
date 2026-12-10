@@ -11,7 +11,8 @@ from starlette.concurrency import run_in_threadpool
 from guide.budget import Budget
 from guide.core import answer_question
 from guide.corpus import read_sources
-from guide.provider import complete_with_kimi
+from guide.provider import complete_with_kimi, translate_question_with_kimi
+from guide.retrieval import retrieve_sources
 
 
 ROOT = Path(__file__).resolve().parent
@@ -37,10 +38,17 @@ def generate_answer(question):
         return JSONResponse(status_code=503, content={"error": "A demo ainda não está configurada para gerar respostas."})
     try:
         references = read_sources(corpus_path)
-        if not Budget(budget_path, int(budget_limit)).reserve():
+        budget = Budget(budget_path, int(budget_limit))
+        if not budget.reserve():
             return JSONResponse(status_code=429, content={"error": "O limite de uso da demo foi atingido."})
-        return answer_question(question, references, lambda q, c: complete_with_kimi(key, q, c))
-    except (ValueError, KeyError, OSError, URLError, sqlite3.Error):
+        translated = translate_question_with_kimi(key, question)
+        selected = retrieve_sources(translated, references)
+        if not selected:
+            return {"status": "insufficient", "answer": "Não encontrei trechos relevantes nas fontes disponíveis.", "citations": []}
+        if not budget.reserve():
+            return JSONResponse(status_code=429, content={"error": "O limite de uso da demo foi atingido."})
+        return answer_question(question, selected, lambda q, c: complete_with_kimi(key, q, c))
+    except (ValueError, KeyError, IndexError, TypeError, OSError, URLError, sqlite3.Error):
         return JSONResponse(status_code=503, content={"error": "Não foi possível gerar uma resposta verificável agora."})
 
 

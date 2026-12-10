@@ -3,7 +3,7 @@ import pytest
 from guide.chunks import split_sources
 from guide.core import Source
 from guide.evaluate_retrieval import evaluate
-from guide.retrieval import english_lexical_search, hybrid_search, lexical_search, semantic_search
+from guide.retrieval import english_lexical_search, hybrid_search, lexical_search, retrieve_sources, semantic_search
 
 
 @pytest.fixture
@@ -26,6 +26,14 @@ def test_english_lexical_finds_word_variants_and_ignores_common_words():
                                Source('Other', 1, 'The wizard carried a staff.')])
     assert english_lexical_search('Who volunteers?', documents) == [documents[0].id]
     assert english_lexical_search('Who is the?', documents) == []
+
+
+def test_retrieval_returns_bounded_source_passages():
+    sources = [Source(f'Source {i}', i, f'Bilbo offered the ring {i}.') for i in range(12)]
+    selected = retrieve_sources('Who offered the ring?', sources)
+    assert len(selected) == 10
+    assert all(source in sources for source in selected)
+    assert retrieve_sources('Unknown zebras', sources) == []
 
 
 def test_evaluation_reports_english_search_when_translation_is_supplied(sources, chunks):
