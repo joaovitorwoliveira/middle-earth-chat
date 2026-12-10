@@ -23,16 +23,18 @@ def test_lexical_returns_relevant_chunk_and_no_results_without_matches(chunks):
 
 def test_semantic_and_fusion_rank_by_expected_evidence(chunks):
     chunks = chunks[:2]
-    vectors = [[1, 0], [0, 1], [1, 0]]
-    semantic = semantic_search('question', chunks, lambda texts: vectors)
+    def embed(texts):
+        return [[1, 0] if index == 0 or 'Bilbo' in text else [0, 1] for index, text in enumerate(texts)]
+    semantic = semantic_search('question', chunks, embed)
     assert semantic[0] == chunks[1].id
     assert hybrid_search([chunks[1].id], semantic)[0] == chunks[1].id
 
 
 def test_evaluation_reports_hit_and_miss_and_skips_unlabelled(sources, chunks):
     case = {'id': 'case', 'question': 'Frodo', 'expected_chunk_ids': [chunks[0].id], 'expected_source_revisions': {'Example': 1}}
-    vectors = [[1, 0]] + [[1, 0] if i == 1 else [0, 1] for i in range(len(chunks))]
-    records = list(evaluate([case, {'id': 'unlabelled'}], sources, lambda texts: vectors, 1))
+    def embed(texts):
+        return [[1, 0] if index == 0 or 'Bilbo' in text else [0, 1] for index, text in enumerate(texts)]
+    records = list(evaluate([case, {'id': 'unlabelled'}], sources, embed, 1))
     assert len(records) == 1
     assert records[0]['results']['lexical']['hit']
     assert not records[0]['results']['semantic']['hit']
@@ -48,4 +50,20 @@ def test_mismatched_revisions_are_rejected_before_embedding(sources, chunks):
 
 def test_zero_vectors_are_rejected(chunks):
     with pytest.raises(ValueError):
-        semantic_search('question', chunks[:1], lambda texts: [[0, 0], [1, 0]])
+        semantic_search('question', chunks[:1], lambda texts: [[0, 0] if index == 0 else [1, 0] for index, _ in enumerate(texts)])
+
+
+def test_semantic_search_finds_relevant_passage_at_end_of_chunk():
+    sources = [Source('First', 1, 'irrelevant ' * 45 + 'unique-evidence'), Source('Second', 1, 'distractor')]
+    chunks = split_sources(sources)
+    def embed(texts):
+        vectors = []
+        for index, text in enumerate(texts):
+            if index == 0 or 'unique-evidence' in text[:220]:
+                vectors.append([1, 0])
+            elif 'distractor' in text:
+                vectors.append([0.5, 0.5])
+            else:
+                vectors.append([0, 1])
+        return vectors
+    assert semantic_search('question', chunks, embed)[0] == chunks[0].id

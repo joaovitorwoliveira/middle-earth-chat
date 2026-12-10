@@ -99,7 +99,7 @@ For answers marked as supported, the displayed answer is assembled from the tran
 
 ### Retrieval experiment
 
-The separate retrieval experiment compares BM25 lexical search, multilingual embeddings, and reciprocal rank fusion against cases with expected chunk IDs. It does not change the guide's answer flow. Install the optional local embedding dependency and run:
+The separate retrieval experiment compares BM25 lexical search, multilingual embeddings, and reciprocal rank fusion against cases with expected chunk IDs. LangChain splits each reference chunk into smaller overlapping passages for embedding. Each chunk receives the score of its most similar passage, preserving its reference ID. It does not change the guide's answer flow. Install the optional local embedding dependency and run:
 
 ```bash
 python -m pip install -r requirements-retrieval.txt

@@ -134,5 +134,57 @@
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
     }
+  },
+  {
+    "id": "shadowfax",
+    "category": "supported",
+    "question": "Qual era o nome do cavalo escolhido por Gandalf em Rohan?",
+    "review_guidance": "Check that the answer identifies Shadowfax.",
+    "expected_chunk_ids": [
+      "db6ccce7a7ede54a8358813599e16298a84d1e644579b7630f3de0b6b9d6a962"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "successor",
+    "category": "supported",
+    "question": "Quem liderou a Sociedade após a queda de Gandalf?",
+    "review_guidance": "Check that the answer identifies Aragorn as the new leader.",
+    "expected_chunk_ids": [
+      "7b029a288a48645fc58fcc911c4aed617e69b0a23a1ccf937eb5bf3b1f27161e"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "moria",
+    "category": "supported",
+    "question": "Por onde Gandalf insistiu que a Sociedade passasse?",
+    "review_guidance": "Check that the answer identifies Moria.",
+    "expected_chunk_ids": [
+      "f68e3ddebdf6294d3e880e786652528a38f515f34fb769ad19705d40150a2277"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "ring-sauron",
+    "category": "supported",
+    "question": "Quem cortou o Anel da mão de Sauron?",
+    "review_guidance": "Check that the answer identifies Isildur.",
+    "expected_chunk_ids": [
+      "1526348e67fe5667a17969294cbb8b0aa331547f1926dfbf9b33c74f4419b7cd"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
   }
 ]
