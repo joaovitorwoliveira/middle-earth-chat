@@ -38,6 +38,14 @@ def test_evaluation_reports_hit_and_miss_and_skips_unlabelled(sources, chunks):
     assert len(records) == 1
     assert records[0]['results']['lexical']['hit']
     assert not records[0]['results']['semantic']['hit']
+    assert records[0]['results']['lexical']['first_expected_rank'] == 1
+    assert records[0]['results']['semantic']['first_expected_rank'] == 3
+
+
+def test_evaluation_reports_missing_lexical_evidence_as_null(sources, chunks):
+    case = {'id': 'case', 'question': 'unrelated', 'expected_chunk_ids': [chunks[0].id], 'expected_source_revisions': {'Example': 1}}
+    result = next(evaluate([case], sources, lambda texts: [[1, 0] for _ in texts], 1))
+    assert result['results']['lexical']['first_expected_rank'] is None
 
 
 def test_mismatched_revisions_are_rejected_before_embedding(sources, chunks):

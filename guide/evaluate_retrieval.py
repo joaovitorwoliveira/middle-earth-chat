@@ -25,7 +25,9 @@ def evaluate(cases, sources, embed, k):
         rankings = {'lexical': lexical, 'semantic': semantic, 'hybrid': hybrid_search(lexical, semantic)}
         expected = set(case['expected_chunk_ids'])
         yield {'case_id': case['id'], 'expected_chunk_ids': case['expected_chunk_ids'], 'k': k,
-               'results': {name: {'chunk_ids': ranking[:k], 'hit': bool(expected.intersection(ranking[:k]))} for name, ranking in rankings.items()}}
+               'results': {name: {'chunk_ids': ranking[:k], 'hit': bool(expected.intersection(ranking[:k])),
+                                  'first_expected_rank': next((rank for rank, chunk_id in enumerate(ranking, 1) if chunk_id in expected), None)}
+                           for name, ranking in rankings.items()}}
 
 
 def main():
