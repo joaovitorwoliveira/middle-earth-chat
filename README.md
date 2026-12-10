@@ -93,6 +93,23 @@ Each question that reaches the pipeline creates a `guide.question` trace with ch
 
 To disable tracing, unset `GUIDE_TRACE_CONSOLE` and recreate or restart the service. Existing logs remain subject to Docker's retention policy. Trace output is written to standard error, leaving evaluation JSON on standard output.
 
+### Datadog traces
+
+Datadog export is disabled by default. To use it, you need a personal Datadog account, an API key, and the Datadog site for that account. Check the account's trial and billing terms before enabling export. Datadog receives the same trace metadata described above, not the question, answer, source text, or exception details. See [Datadog's OTLP trace documentation](https://docs.datadoghq.com/opentelemetry/setup/otlp_ingest/traces/).
+
+The supported `DD_SITE` values are `datadoghq.com`, `us3.datadoghq.com`, `us5.datadoghq.com`, `datadoghq.eu`, `ap1.datadoghq.com`, and `ap2.datadoghq.com`. Use the site for your account. Export uses HTTPS and does not follow redirects. Set the key securely outside the repository; Docker environment variables may be visible to users with access to the Docker daemon. With the existing Kimi and request-limit settings configured in the same shell:
+
+```sh
+export GUIDE_TRACE_DATADOG=1
+export DD_SITE=datadoghq.com
+read -rs DD_API_KEY
+export DD_API_KEY
+docker compose up -d
+unset DD_API_KEY
+```
+
+Replace the example `DD_SITE` with your account's site. Invalid or incomplete Datadog settings stop the application from starting when export is enabled. Spans are sent in batches and may be lost on an abrupt shutdown or network error. To disable Datadog export, unset `GUIDE_TRACE_DATADOG` and recreate the service. Console tracing remains independently configurable.
+
 ## Evaluate real answers
 
 The optional evaluation runs the same screening, retrieval, and answer flow as the guide. Each selected case makes one paid Kimi request for screening and translation, plus a second request if matching passages are found and an answer is generated. Cases in `guide/evaluation_cases.json` cover supported, ambiguous, unsupported, and injection inputs. The report shows screening decisions, retrieved chunk IDs, answers, citations, per-call usage, and estimated cost. When a case has expected chunk IDs or an expected status, it reports whether those checks match. The evaluator rejects a corpus with different source revisions or missing expected chunks before calling the provider. A chunk match does not prove the answer or translation is correct. Review each result manually. The cost estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
