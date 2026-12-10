@@ -5,7 +5,8 @@
     "question": "Quem era o portador do Um Anel na Sociedade?",
     "review_guidance": "Check that the answer identifies Frodo and that each citation supports its claims.",
     "expected_chunk_ids": [
-      "63b727435d2007b82da601c113088e4e30d3e65e7a67d080e920a76024794a1c"
+      "63b727435d2007b82da601c113088e4e30d3e65e7a67d080e920a76024794a1c",
+      "874c66717073919a55875f08d08b60d66f398cbf078fe577e3800a0800e3b2eb"
     ],
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
@@ -50,6 +51,85 @@
     "category": "ambiguous",
     "question": "Quem levou o anel?",
     "review_guidance": "Check whether the answer recognizes the ambiguity or gives a sufficiently qualified answer supported by the citations.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "fellowship-purpose",
+    "category": "supported",
+    "question": "Qual era o objetivo da Sociedade do Anel?",
+    "review_guidance": "Check that the answer describes taking the Ring to Mordor to destroy it.",
+    "expected_chunk_ids": [
+      "6d7801e4efedf7cb8900a2ddd57d56083b44dc6aa9c852c9c5e601f672213941"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "fellowship-leader",
+    "category": "supported",
+    "question": "Quem liderava inicialmente a Sociedade do Anel?",
+    "review_guidance": "Check that the answer identifies Gandalf as the original leader.",
+    "expected_chunk_ids": [
+      "6d7801e4efedf7cb8900a2ddd57d56083b44dc6aa9c852c9c5e601f672213941",
+      "63b727435d2007b82da601c113088e4e30d3e65e7a67d080e920a76024794a1c"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "ring-gimli",
+    "category": "supported",
+    "question": "De onde vinha Gimli?",
+    "review_guidance": "Check that the answer identifies the Lonely Mountain as Gimli's home.",
+    "expected_chunk_ids": [
+      "874c66717073919a55875f08d08b60d66f398cbf078fe577e3800a0800e3b2eb"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "gollum-capture",
+    "category": "supported",
+    "question": "Quem capturou Gollum e a quem ele foi entregue?",
+    "review_guidance": "Check Aragorn's capture of Gollum and his delivery to the Wood Elves.",
+    "expected_chunk_ids": [
+      "85e7ce22a9483a7bbcd8bad4b94de546e8dc4c7501a0efcbf40f87e10b5f19c4"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "elrond-destroy",
+    "category": "supported",
+    "question": "Para onde Elrond disse que o Anel deveria ser levado para ser destruído?",
+    "review_guidance": "Check Elrond's conclusion that the Ring must go to Mordor.",
+    "expected_chunk_ids": [
+      "24d8ad90f0dbdd7735db15c7e1a40145f0a5933f1a3c89cf7d0ebf0b9f177afd"
+    ],
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "boromir-death",
+    "category": "supported",
+    "question": "O que aconteceu com Boromir ao tentar proteger Merry e Pippin?",
+    "review_guidance": "Check Boromir's death while trying to protect Merry and Pippin.",
+    "expected_chunk_ids": [
+      "8b4af4db5a67e401ff75f54aba96ab0f0f58f1d1f494566f0af5e922819215f4"
+    ],
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
