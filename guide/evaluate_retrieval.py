@@ -1,0 +1,53 @@
+import argparse
+import json
+
+from guide.chunks import split_sources
+from guide.corpus import read_sources
+from guide.evaluate import CASES_PATH
+from guide.retrieval import hybrid_search, lexical_search, semantic_search
+
+
+def evaluate(cases, sources, embed, k):
+    if k < 1:
+        raise ValueError('k must be positive')
+    chunks = split_sources(sources)
+    available = {chunk.id for chunk in chunks}
+    revisions = {source.title: source.revision for source in sources}
+    eligible = [case for case in cases if case.get('expected_chunk_ids')]
+    if not eligible:
+        raise ValueError('No cases with expected chunks')
+    for case in eligible:
+        if case.get('expected_source_revisions') != revisions or not set(case['expected_chunk_ids']) <= available:
+            raise ValueError('Case references do not match corpus revisions or chunks')
+    for case in eligible:
+        lexical = lexical_search(case['question'], chunks)
+        semantic = semantic_search(case['question'], chunks, embed)
+        rankings = {'lexical': lexical, 'semantic': semantic, 'hybrid': hybrid_search(lexical, semantic)}
+        expected = set(case['expected_chunk_ids'])
+        yield {'case_id': case['id'], 'expected_chunk_ids': case['expected_chunk_ids'], 'k': k,
+               'results': {name: {'chunk_ids': ranking[:k], 'hit': bool(expected.intersection(ranking[:k]))} for name, ranking in rankings.items()}}
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Compare retrieval methods without paid API calls')
+    parser.add_argument('--corpus', required=True)
+    parser.add_argument('--k', type=int, default=5)
+    parser.add_argument('--model-cache', default=None)
+    args = parser.parse_args()
+    if args.k < 1:
+        parser.error('k must be positive')
+    from fastembed import TextEmbedding
+    model = TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', cache_dir=args.model_cache)
+    cases = json.loads(CASES_PATH.read_text(encoding='utf-8'))
+    try:
+        records = list(evaluate(cases, read_sources(args.corpus), lambda texts: (vector.tolist() for vector in model.embed(texts)), args.k))
+    except ValueError as error:
+        parser.error(str(error))
+    for record in records:
+        print(json.dumps(record, ensure_ascii=False))
+    print(json.dumps({'evaluated': len(records), 'excluded_without_expected_chunks': len(cases) - len(records),
+                      'hits': {name: sum(record['results'][name]['hit'] for record in records) for name in ('lexical', 'semantic', 'hybrid')}}))
+
+
+if __name__ == '__main__':
+    main()

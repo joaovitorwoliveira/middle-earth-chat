@@ -95,3 +95,14 @@ Repeat `--case` to select more case IDs from `guide/evaluation_cases.json`. Each
 The intended sources are the editorial text of the Tolkien Gateway pages [The Council of Elrond](https://tolkiengateway.net/wiki/The_Council_of_Elrond) and [Fellowship of the Ring](https://tolkiengateway.net/wiki/Fellowship_of_the_Ring). Tolkien Gateway content is available under [CC BY-SA 4.0](https://tolkiengateway.net/wiki/Tolkien_Gateway:Copyrights), unless otherwise noted. The application links to the revision recorded during import.
 
 For answers marked as supported, the displayed answer is assembled from the translations of the cited excerpts. Clarification and insufficient-evidence messages remain generated text. The application checks that excerpts occur in the retrieved text, but it does not verify whether they answer the question or whether their translations are accurate. Translations can introduce unsupported details.
+
+### Retrieval experiment
+
+The separate retrieval experiment compares BM25 lexical search, multilingual embeddings, and reciprocal rank fusion against cases with expected chunk IDs. It does not change the guide's answer flow. Install the optional local embedding dependency and run:
+
+```bash
+python -m pip install -r requirements-retrieval.txt
+python -m guide.evaluate_retrieval --corpus /path/to/corpus.db --k 5
+```
+
+The first run downloads the `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` model. No paid API is called. Use `--model-cache /path/to/cache` to select its cache. The report includes the top chunk IDs and whether at least one expected ID was retrieved, per method and case. Cases without expected IDs are excluded and counted. The corpus must match the recorded revisions and chunks. Two labelled cases are too few to establish general retrieval quality; a hit does not prove that a generated answer is correct or supported.

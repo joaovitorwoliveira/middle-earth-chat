@@ -1,0 +1,58 @@
+import math
+import re
+from collections import Counter
+
+
+def terms(text):
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def lexical_search(question, chunks):
+    documents = [Counter(terms(chunk.text)) for chunk in chunks]
+    lengths = [sum(document.values()) for document in documents]
+    average = sum(lengths) / len(lengths) if lengths else 0
+    scores = [0.0] * len(chunks)
+    for term in set(terms(question)):
+        frequency = sum(term in document for document in documents)
+        if not frequency:
+            continue
+        inverse = math.log(1 + (len(chunks) - frequency + 0.5) / (frequency + 0.5))
+        for index, document in enumerate(documents):
+            count = document[term]
+            if count:
+                scores[index] += inverse * count * 2.2 / (count + 1.2 * (0.25 + 0.75 * lengths[index] / average))
+    return [chunks[i].id for i in sorted(range(len(chunks)), key=lambda i: (-scores[i], chunks[i].id)) if scores[i] > 0]
+
+
+def semantic_search(question, chunks, embed):
+    if not chunks:
+        return []
+    vectors = list(embed([question] + [chunk.text for chunk in chunks]))
+    if len(vectors) != len(chunks) + 1 or not vectors[0]:
+        raise ValueError('Invalid embedding count or dimensions')
+    query = vectors[0]
+    if any(len(vector) != len(query) for vector in vectors):
+        raise ValueError('Inconsistent embedding dimensions')
+    def norm(vector):
+        return math.sqrt(sum(float(value) ** 2 for value in vector))
+    query_norm = norm(query)
+    if not query_norm:
+        raise ValueError('Empty query embedding')
+    scores = []
+    for vector in vectors[1:]:
+        magnitude = norm(vector)
+        if not magnitude:
+            raise ValueError('Empty document embedding')
+        score = sum(float(a) * float(b) for a, b in zip(query, vector)) / (query_norm * magnitude)
+        if not math.isfinite(score):
+            raise ValueError('Non-finite embedding')
+        scores.append(score)
+    return [chunks[i].id for i in sorted(range(len(chunks)), key=lambda i: (-scores[i], chunks[i].id))]
+
+
+def hybrid_search(lexical, semantic, constant=60):
+    scores = {}
+    for ranking in (lexical, semantic):
+        for rank, chunk_id in enumerate(ranking, 1):
+            scores[chunk_id] = scores.get(chunk_id, 0) + 1 / (constant + rank)
+    return sorted(scores, key=lambda chunk_id: (-scores[chunk_id], chunk_id))
