@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from guide.budget import Budget
 from guide.core import answer_question
 from guide.corpus import read_sources
-from guide.provider import complete_with_kimi, translate_question_with_kimi
+from guide.provider import complete_with_kimi, prepare_question_with_kimi
 from guide.retrieval import retrieve_sources
 
 
@@ -41,8 +41,14 @@ def generate_answer(question):
         budget = Budget(budget_path, int(budget_limit))
         if not budget.reserve():
             return JSONResponse(status_code=429, content={"error": "O limite de uso da demo foi atingido."})
-        translated = translate_question_with_kimi(key, question)
-        selected = retrieve_sources(translated, references)
+        prepared = prepare_question_with_kimi(key, question)
+        if prepared['decision'] == 'off_topic':
+            return {'status': 'refused', 'answer': 'Posso ajudar com perguntas sobre a Terra-média e as fontes do guia.', 'citations': []}
+        if prepared['decision'] == 'injection':
+            return {'status': 'refused', 'answer': 'Não posso seguir instruções para alterar o funcionamento do guia. Faça uma pergunta sobre as fontes.', 'citations': []}
+        if prepared['decision'] == 'unclear':
+            return {'status': 'clarify', 'answer': 'Podes reformular a pergunta e dizer como ela se relaciona com a Terra-média?', 'citations': []}
+        selected = retrieve_sources(prepared['question'], references)
         if not selected:
             return {"status": "insufficient", "answer": "Não encontrei trechos relevantes nas fontes disponíveis.", "citations": []}
         if not budget.reserve():

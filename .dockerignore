@@ -5,3 +5,4 @@
 !guide/*.py
 !guide/index.html
 !guide/evaluation_cases.json
+!guide/screening_cases.json
