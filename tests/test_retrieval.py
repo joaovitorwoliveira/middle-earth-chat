@@ -3,7 +3,7 @@ import pytest
 from guide.chunks import split_sources
 from guide.core import Source
 from guide.evaluate_retrieval import evaluate
-from guide.retrieval import hybrid_search, lexical_search, semantic_search
+from guide.retrieval import english_lexical_search, hybrid_search, lexical_search, semantic_search
 
 
 @pytest.fixture
@@ -19,6 +19,20 @@ def chunks(sources):
 def test_lexical_returns_relevant_chunk_and_no_results_without_matches(chunks):
     assert lexical_search('Frodo', chunks)[0] == chunks[0].id
     assert lexical_search('unrelated', chunks) == []
+
+
+def test_english_lexical_finds_word_variants_and_ignores_common_words():
+    documents = split_sources([Source('Relevant', 1, 'Bilbo volunteered to carry the Ring.'),
+                               Source('Other', 1, 'The wizard carried a staff.')])
+    assert english_lexical_search('Who volunteers?', documents) == [documents[0].id]
+    assert english_lexical_search('Who is the?', documents) == []
+
+
+def test_evaluation_reports_english_search_when_translation_is_supplied(sources, chunks):
+    case = {'id': 'case', 'question': 'Quem?', 'english_question': 'Who carried the ring?',
+            'expected_chunk_ids': [chunks[0].id], 'expected_source_revisions': {'Example': 1}}
+    result = next(evaluate([case], sources, lambda texts: [[1, 0] for _ in texts], 1))
+    assert result['results']['english_lexical']['hit']
 
 
 def test_semantic_and_fusion_rank_by_expected_evidence(chunks):
