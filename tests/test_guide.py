@@ -232,7 +232,7 @@ def test_screening_stops_retrieval_and_answer(client, tmp_path, monkeypatch, dec
         monkeypatch.setenv(name, value)
     monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
     monkeypatch.setattr('guide.server.prepare_question_with_kimi', lambda *args: {'decision': decision, 'question': None})
-    monkeypatch.setattr('guide.server.retrieve_sources', lambda *args: pytest.fail('Retrieval must not run'))
+    monkeypatch.setattr('guide.pipeline.retrieve_sources', lambda *args: pytest.fail('Retrieval must not run'))
     monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
     result = client.post('/api/ask', json={'question': 'Pergunta?'}).json()
     assert result['status'] == status
