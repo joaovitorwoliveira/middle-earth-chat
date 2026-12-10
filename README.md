@@ -79,6 +79,20 @@ python3 -m pytest tests -v
 
 The tests use a local fake provider and do not call a paid API. The continuous integration workflow runs these tests for each pull request.
 
+## Local traces
+
+OpenTelemetry tracing is disabled by default. To print traces to the service's standard error, set `GUIDE_TRACE_CONSOLE=1` before starting the application. For Docker Compose, recreate the service after setting the variable:
+
+```sh
+export GUIDE_TRACE_CONSOLE=1
+docker compose up -d
+docker compose logs guide
+```
+
+Each question that reaches the pipeline creates a `guide.question` trace with child spans for screening, retrieval, and answer generation when those stages run. Span timestamps show duration. The spans record the classification, number of retrieved chunks, result status, and error status where applicable. They do not include question or answer text, source passages, API keys, or exception details. Requests rejected before the pipeline, such as invalid input or missing configuration, do not create these spans. Console output is local; Docker may retain its logs according to its logging configuration. This setup does not export to Datadog or another network service.
+
+To disable tracing, unset `GUIDE_TRACE_CONSOLE` and recreate or restart the service. Existing logs remain subject to Docker's retention policy. Trace output is written to standard error, leaving evaluation JSON on standard output.
+
 ## Evaluate real answers
 
 The optional evaluation runs the same screening, retrieval, and answer flow as the guide. Each selected case makes one paid Kimi request for screening and translation, plus a second request if matching passages are found and an answer is generated. Cases in `guide/evaluation_cases.json` cover supported, ambiguous, unsupported, and injection inputs. The report shows screening decisions, retrieved chunk IDs, answers, citations, per-call usage, and estimated cost. When a case has expected chunk IDs or an expected status, it reports whether those checks match. The evaluator rejects a corpus with different source revisions or missing expected chunks before calling the provider. A chunk match does not prove the answer or translation is correct. Review each result manually. The cost estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
