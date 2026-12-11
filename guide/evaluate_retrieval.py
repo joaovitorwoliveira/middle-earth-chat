@@ -24,9 +24,12 @@ def evaluate(cases, sources, embed, k):
         semantic = semantic_search(case['question'], chunks, embed)
         rankings = {'lexical': lexical, 'semantic': semantic, 'hybrid': hybrid_search(lexical, semantic)}
         if case.get('english_question'):
-            rankings['english_lexical'] = english_lexical_search(case['english_question'], chunks)
+            english_lexical = english_lexical_search(case['english_question'], chunks)
+            english_semantic = semantic_search(case['english_question'], chunks, embed)
+            rankings.update({'english_lexical': english_lexical, 'english_semantic': english_semantic,
+                             'english_hybrid': hybrid_search(english_lexical, english_semantic)})
         expected = set(case['expected_chunk_ids'])
-        yield {'case_id': case['id'], 'expected_chunk_ids': case['expected_chunk_ids'], 'k': k,
+        yield {'case_id': case['id'], 'evaluation_group': case.get('evaluation_group', 'existing'), 'expected_chunk_ids': case['expected_chunk_ids'], 'k': k,
                'results': {name: {'chunk_ids': ranking[:k], 'hit': bool(expected.intersection(ranking[:k])),
                                   'first_expected_rank': next((rank for rank, chunk_id in enumerate(ranking, 1) if chunk_id in expected), None)}
                            for name, ranking in rankings.items()}}
@@ -52,7 +55,11 @@ def main():
     print(json.dumps({'evaluated': len(records), 'excluded_without_expected_chunks': len(cases) - len(records),
                       'hits': {name: sum(record['results'][name]['hit'] for record in records) for name in ('lexical', 'semantic', 'hybrid')},
                       'english_lexical': {'evaluated': sum('english_lexical' in record['results'] for record in records),
-                                          'hits': sum(record['results']['english_lexical']['hit'] for record in records if 'english_lexical' in record['results'])}}))
+                                          'hits': sum(record['results']['english_lexical']['hit'] for record in records if 'english_lexical' in record['results'])},
+                      'english_comparison': {group: {'evaluated': sum(record['evaluation_group'] == group and 'english_lexical' in record['results'] for record in records),
+                                                     'hits': {method: sum(record['results'][method]['hit'] for record in records if record['evaluation_group'] == group and method in record['results'])
+                                                              for method in ('english_lexical', 'english_semantic', 'english_hybrid')}}
+                                             for group in ('existing', 'new')}}))
 
 
 if __name__ == '__main__':
