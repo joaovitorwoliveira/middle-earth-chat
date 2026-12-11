@@ -334,3 +334,10 @@ def test_insufficient_evidence_does_not_add_a_contradiction_warning():
     source = Source('Example', 1, 'Ilúvatar created the Ainur.')
     payload = {'status': 'insufficient', 'answer': 'As fontes não informam.', 'false_premise': True, 'citations': []}
     assert answer_question('Qual era a cor?', [source], lambda q, c: payload)['answer'] == 'As fontes não informam.'
+
+
+def test_answer_with_correct_premise_has_no_contradiction_warning():
+    source = Source('Example', 1, 'The Elves awoke at Cuivienen.')
+    payload = {'status': 'answered', 'answer': 'At Cuiviénen.', 'false_premise': False,
+               'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Os Elfos despertaram em Cuiviénen.'}]}
+    assert answer_question('Onde os Elfos despertaram?', [source], lambda q, c: payload)['answer'] == 'Os Elfos despertaram em Cuiviénen.'
