@@ -75,9 +75,8 @@ def test_cli_reports_english_comparison_by_case_group(sources, chunks, tmp_path,
                     return [1, 0]
             return [Vector() for _ in texts]
     monkeypatch.setitem(sys.modules, 'fastembed', SimpleNamespace(TextEmbedding=Model))
-    monkeypatch.setattr(evaluate_retrieval, 'CASES_PATH', path)
     monkeypatch.setattr(evaluate_retrieval, 'read_sources', lambda path: sources)
-    monkeypatch.setattr(sys, 'argv', ['evaluate_retrieval', '--corpus', 'unused', '--k', '3'])
+    monkeypatch.setattr(sys, 'argv', ['evaluate_retrieval', '--corpus', 'unused', '--k', '3', '--cases', str(path)])
     evaluate_retrieval.main()
     records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert records[0]['evaluation_group'] == 'new'
@@ -119,6 +118,13 @@ def test_mismatched_revisions_are_rejected_before_embedding(sources, chunks):
         pytest.fail('Embedding must not run')
     with pytest.raises(ValueError):
         list(evaluate([case], sources, embed, 1))
+
+
+def test_evaluation_accepts_additional_unreferenced_source(sources, chunks):
+    case = {'id': 'case', 'question': 'Frodo', 'expected_chunk_ids': [chunks[0].id], 'expected_source_revisions': {'Example': 1}}
+    expanded = list(sources) + [Source('Additional', 2, 'Unrelated material.')]
+    result = next(evaluate([case], expanded, lambda texts: [[1, 0] for _ in texts], 10))
+    assert result['results']['lexical']['hit']
 
 
 def test_zero_vectors_are_rejected(chunks):
