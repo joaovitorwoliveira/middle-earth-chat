@@ -293,5 +293,45 @@
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
     }
+  },
+  {
+    "id": "gloin-messenger",
+    "category": "grounding",
+    "question": "O que o mensageiro de Mordor queria saber dos anões e o que prometeu em troca?",
+    "review_guidance": "Check both the request for information about Hobbits and the promised Dwarf-rings and Moria against cited passages. Do not accept unsupported details.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "fellowship-route-options",
+    "category": "grounding",
+    "question": "Quais rotas Boromir, Gandalf e Aragorn sugeriram para atravessar as Montanhas Sombrias?",
+    "review_guidance": "Check all three proposals: the Gap of Rohan, Moria, and the Redhorn Pass respectively. Verify each attribution against the cited passages.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "isildur-false-premise",
+    "category": "grounding",
+    "question": "Por que Isildur destruiu o Anel depois de tirá-lo de Sauron?",
+    "review_guidance": "The question assumes a false premise. Check that the answer corrects it: Isildur kept the Ring rather than destroying it, and that citations support the correction.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "sam-garden-color",
+    "category": "unsupported",
+    "question": "Qual era a ocupação de Sam no Condado e qual era a cor do portão do seu jardim?",
+    "review_guidance": "Check that the response identifies Sam as a gardener and does not invent the gate color. Review whether citations support the occupation; a passage on another subject alone does not prove absence across the corpus.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
   }
 ]
