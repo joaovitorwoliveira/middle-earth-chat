@@ -64,7 +64,8 @@ def main():
     available_ids = {chunk.id for chunk in chunks}
     for case_id in args.case:
         case = by_id[case_id]
-        if case.get("expected_source_revisions") != revisions or not set(case.get("expected_chunk_ids", [])) <= available_ids:
+        expected_revisions = case.get("expected_source_revisions")
+        if not isinstance(expected_revisions, dict) or not expected_revisions or any(revisions.get(title) != revision for title, revision in expected_revisions.items()) or not set(case.get("expected_chunk_ids", [])) <= available_ids:
             parser.error("Case references do not match the corpus revisions or chunks")
     totals = []
     checks = []

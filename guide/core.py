@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from urllib.parse import quote
 
 
 @dataclass(frozen=True)
@@ -9,7 +10,7 @@ class Source:
 
     @property
     def url(self):
-        return f"https://tolkiengateway.net/w/index.php?title={self.title.replace(' ', '_')}&oldid={self.revision}"
+        return f"https://tolkiengateway.net/w/index.php?title={quote(self.title.replace(' ', '_'), safe='')}&oldid={self.revision}"
 
 
 def validate_response(payload, sources):

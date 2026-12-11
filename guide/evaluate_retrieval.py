@@ -1,5 +1,6 @@
 import argparse
 import json
+from pathlib import Path
 
 from guide.chunks import split_sources
 from guide.corpus import read_sources
@@ -17,7 +18,8 @@ def evaluate(cases, sources, embed, k):
     if not eligible:
         raise ValueError('No cases with expected chunks')
     for case in eligible:
-        if case.get('expected_source_revisions') != revisions or not set(case['expected_chunk_ids']) <= available:
+        expected_revisions = case.get('expected_source_revisions')
+        if not isinstance(expected_revisions, dict) or not expected_revisions or any(revisions.get(title) != revision for title, revision in expected_revisions.items()) or not set(case['expected_chunk_ids']) <= available:
             raise ValueError('Case references do not match corpus revisions or chunks')
     for case in eligible:
         lexical = lexical_search(case['question'], chunks)
@@ -40,12 +42,13 @@ def main():
     parser.add_argument('--corpus', required=True)
     parser.add_argument('--k', type=int, default=5)
     parser.add_argument('--model-cache', default=None)
+    parser.add_argument('--cases', default=CASES_PATH)
     args = parser.parse_args()
     if args.k < 1:
         parser.error('k must be positive')
     from fastembed import TextEmbedding
     model = TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', cache_dir=args.model_cache)
-    cases = json.loads(CASES_PATH.read_text(encoding='utf-8'))
+    cases = json.loads(Path(args.cases).read_text(encoding='utf-8'))
     try:
         records = list(evaluate(cases, read_sources(args.corpus), lambda texts: (vector.tolist() for vector in model.embed(texts)), args.k))
     except ValueError as error:

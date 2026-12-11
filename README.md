@@ -2,7 +2,7 @@
 
 Middle-earth Guide is a portfolio and learning project that explores how to build and evaluate a source-grounded AI application. It answers questions in Portuguese about the Council of Elrond and the formation of the Fellowship of the Ring.
 
-The guide uses an imported local copy of two Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. See [Sources](#sources) for attribution and current limitations.
+The guide uses imported local copies of Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. See [Sources](#sources) for attribution and current limitations.
 
 The project is under active development.
 
@@ -53,7 +53,7 @@ Open http://127.0.0.1:8000. FastAPI's interactive API documentation is at http:/
 
 ## Prepare the corpus
 
-Obtain the two pages through an authorized channel. Store them outside the repository in a UTF-8 JSON file. The following is example data, not source content:
+Obtain the source pages through an authorized channel. Store them outside the repository in a UTF-8 JSON file. The two original pages must be included; additional pages can be included in the same array. The following is example data, not source content:
 
 ```json
 [
@@ -62,7 +62,7 @@ Obtain the two pages through an authorized channel. Store them outside the repos
 ]
 ```
 
-Replace the example revision numbers and text with the pages' revision numbers and editorial text, then import them:
+Replace the example revision numbers and text with the pages' revision numbers and editorial text, then import them. Titles must be unique. An import updates matching titles and leaves other previously imported titles in the database; use a new database when preparing an independent corpus:
 
 ```sh
 python3 -m guide.corpus /path/to/sources.json /path/to/corpus.db
@@ -148,6 +148,8 @@ The separate retrieval experiment compares BM25 lexical search, multilingual emb
 python -m pip install -r requirements-retrieval.txt
 python -m guide.evaluate_retrieval --corpus /path/to/corpus.db --k 5
 ```
+
+To evaluate the preliminary Silmarillion cases against a corpus that contains the corresponding source revisions, add `--cases guide/silmarillion_evaluation_cases.json`. Those cases refer to the imported texts and must be checked against their original source revisions before drawing conclusions. A hit means only that the chosen expected chunk was retrieved; other passages may also be relevant.
 
 The first run downloads the `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` model. No paid API is called. Use `--model-cache /path/to/cache` to select its cache. For each method and case, the report includes the top chunk IDs, whether an expected ID was retrieved within the limit, and the position of the first expected ID in the full ranking. The position is null if no expected ID was retrieved. Cases without expected IDs are excluded and counted. The corpus must match the recorded revisions and chunks. The labelled cases are a small, manually selected sample, not an exhaustive set of relevant chunks; a hit does not prove that a generated answer is correct or supported.
 

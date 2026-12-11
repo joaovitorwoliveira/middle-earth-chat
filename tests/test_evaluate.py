@@ -18,7 +18,7 @@ def test_selected_case_reports_answer_for_manual_review(tmp_path, monkeypatch, c
     monkeypatch.setattr(evaluate, 'CASES_PATH', path)
     monkeypatch.setattr(sys, 'argv', ['evaluate', '--corpus', 'unused', '--case', 'frodo-bearer', '--confirm-paid'])
     monkeypatch.setenv('MOONSHOT_API_KEY', 'fake')
-    monkeypatch.setattr(evaluate, 'read_sources', lambda path: [source])
+    monkeypatch.setattr(evaluate, 'read_sources', lambda path: [source, Source('Additional', 1, 'Unrelated additional material.')])
     monkeypatch.setattr(evaluate, 'prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'Who carried the ring?'})
     monkeypatch.setattr(evaluate, 'complete_with_kimi', lambda *args: response)
     assert evaluate.main() == 0
