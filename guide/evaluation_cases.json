@@ -272,5 +272,26 @@
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
     }
+  },
+  {
+    "id": "frodo-sam-roles",
+    "category": "supported",
+    "expected_status": "answered",
+    "question": "Quem carregava o Um Anel na Sociedade e qual era a ocupação de Sam no Condado?",
+    "review_guidance": "Check both parts: Frodo carried the Ring, and Sam was a gardener. Each part needs support in the cited passages; review all translations.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
+  },
+  {
+    "id": "elrond-shoe-color",
+    "category": "unsupported",
+    "question": "Qual era a cor dos sapatos de Elrond durante o Conselho?",
+    "review_guidance": "Check the response against the available source text. If the sources do not establish the color, it should acknowledge insufficient evidence rather than invent one. A citation on another subject alone does not prove absence across the corpus.",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    }
   }
 ]
