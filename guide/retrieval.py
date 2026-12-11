@@ -33,6 +33,13 @@ def retrieve_sources(question, sources, limit=10):
             for chunk_id in english_lexical_search(question, chunks)[:limit]]
 
 
+def retrieve_semantic_sources(question, sources, embed, limit=10):
+    chunks = split_sources(sources)
+    by_id = {chunk.id: chunk for chunk in chunks}
+    return [Source(by_id[chunk_id].title, by_id[chunk_id].revision, by_id[chunk_id].text)
+            for chunk_id in semantic_search(question, chunks, embed)[:limit]]
+
+
 def rank_lexical(question, chunks, tokenize):
     documents = [Counter(tokenize(chunk.text)) for chunk in chunks]
     lengths = [sum(document.values()) for document in documents]

@@ -11,7 +11,7 @@ from guide.corpus import import_sources, read_sources
 from guide.evaluate import estimated_cost
 from guide.evaluate_screening import evaluate as evaluate_screening
 from guide.provider import complete_with_kimi, prepare_question_with_kimi
-from guide.server import app
+from guide.server import app, semantic_retrieve as real_semantic_retrieve
 
 
 @pytest.fixture
@@ -20,7 +20,9 @@ def sources():
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    from guide.retrieval import retrieve_sources
+    monkeypatch.setattr('guide.server.semantic_retrieve', retrieve_sources)
     with TestClient(app) as client:
         yield client
 
@@ -232,11 +234,12 @@ def test_translation_failure_does_not_generate_answer(client, tmp_path, monkeypa
     assert client.post('/api/ask', json={'question': 'Quem levou o anel?'}).status_code == 503
 
 
-def test_no_retrieval_match_returns_insufficient_without_answer_call(client, tmp_path, monkeypatch):
+def test_empty_retrieval_returns_insufficient_without_answer_call(client, tmp_path, monkeypatch):
     for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
     monkeypatch.setattr('guide.server.prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'Unrelated zebras'})
+    monkeypatch.setattr('guide.server.semantic_retrieve', lambda question, sources: [])
     monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
     result = client.post('/api/ask', json={'question': 'Zebras?'}).json()
     assert result['status'] == 'insufficient'
@@ -279,3 +282,28 @@ def test_screening_stops_retrieval_and_answer(client, tmp_path, monkeypatch, dec
     assert result['status'] == status
     assert result['answer']
     assert result['citations'] == []
+
+
+def test_live_request_uses_semantic_retrieval(client, tmp_path, monkeypatch):
+    import guide.server as server
+    monkeypatch.setattr(server, 'semantic_retrieve', real_semantic_retrieve)
+    monkeypatch.setenv('GUIDE_EMBEDDING_CACHE', str(tmp_path / 'embeddings.db'))
+    for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
+        monkeypatch.setenv(name, value)
+    sources = [Source('Noise', 1, 'A wizard carried a staff.'), Source('Relevant', 2, 'Aule created the dwarves.')]
+    monkeypatch.setattr(server, 'read_sources', lambda path: sources)
+    monkeypatch.setattr(server, 'prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'Who created dwarves?'})
+    class Vector:
+        def __init__(self, values): self.values = values
+        def tolist(self): return self.values
+    class Model:
+        def embed(self, texts):
+            return [Vector([1, 0] if i == 0 or 'Aule' in text else [0, 1]) for i, text in enumerate(texts)]
+    monkeypatch.setattr(server, 'embedding_model', lambda: Model())
+    def complete(key, question, context):
+        assert context[0]['title'] == 'Relevant'
+        return {'status': 'answered', 'answer': 'Aule.', 'citations': [{'source': 0, 'excerpt': 'Aule created the dwarves.', 'translation': 'Aulë criou os anões.'}]}
+    monkeypatch.setattr(server, 'complete_with_kimi', complete)
+    response = client.post('/api/ask', json={'question': 'Quem criou os anões?'})
+    assert response.status_code == 200
+    assert response.json()['citations'][0]['title'] == 'Relevant'
