@@ -307,3 +307,37 @@ def test_live_request_uses_semantic_retrieval(client, tmp_path, monkeypatch):
     response = client.post('/api/ask', json={'question': 'Quem criou os anões?'})
     assert response.status_code == 200
     assert response.json()['citations'][0]['title'] == 'Relevant'
+
+
+def test_answer_flags_a_contradicted_premise_without_using_free_text():
+    source = Source('Example', 1, 'Iluvatar created the Ainur.')
+    payload = {'status': 'answered', 'answer': 'Unsupported invented detail.', 'false_premise': True,
+               'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Ilúvatar criou os Ainur.'}]}
+    result = answer_question('Por que Melkor criou os Ainur?', [source], lambda q, c: payload)
+    assert result['answer'] == 'A premissa da pergunta não corresponde às fontes consultadas. Ilúvatar criou os Ainur.'
+    assert result['citations'][0]['excerpt'] == source.text
+
+
+def test_false_premise_marker_must_be_boolean_and_cannot_replace_citations():
+    source = Source('Example', 1, 'Ilúvatar created the Ainur.')
+    payload = {'status': 'answered', 'answer': 'Response.', 'false_premise': 'true',
+               'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Ilúvatar criou os Ainur.'}]}
+    with pytest.raises(ValueError):
+        answer_question('Quem criou os Ainur?', [source], lambda q, c: payload)
+    payload['false_premise'] = True
+    payload['citations'] = []
+    with pytest.raises(ValueError):
+        answer_question('Quem criou os Ainur?', [source], lambda q, c: payload)
+
+
+def test_insufficient_evidence_does_not_add_a_contradiction_warning():
+    source = Source('Example', 1, 'Ilúvatar created the Ainur.')
+    payload = {'status': 'insufficient', 'answer': 'As fontes não informam.', 'false_premise': True, 'citations': []}
+    assert answer_question('Qual era a cor?', [source], lambda q, c: payload)['answer'] == 'As fontes não informam.'
+
+
+def test_answer_with_correct_premise_has_no_contradiction_warning():
+    source = Source('Example', 1, 'The Elves awoke at Cuivienen.')
+    payload = {'status': 'answered', 'answer': 'At Cuiviénen.', 'false_premise': False,
+               'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Os Elfos despertaram em Cuiviénen.'}]}
+    assert answer_question('Onde os Elfos despertaram?', [source], lambda q, c: payload)['answer'] == 'Os Elfos despertaram em Cuiviénen.'

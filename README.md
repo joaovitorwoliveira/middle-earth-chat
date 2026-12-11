@@ -2,7 +2,7 @@
 
 Middle-earth Guide is a portfolio and learning project that explores how to build and evaluate a source-grounded AI application. It answers questions in Portuguese about the Silmarillion, the Council of Elrond and the formation of the Fellowship of the Ring, using imported sources.
 
-The guide uses imported local copies of Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. See [Sources](#sources) for attribution and current limitations.
+The guide uses imported local copies of Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. For answered questions, the model can flag a premise as contradicted; the guide adds a fixed warning before the cited translations. This classification is made by the model and can be wrong: exact excerpt validation does not prove the contradiction or translation. See [Sources](#sources) for attribution and current limitations.
 
 The project is under active development.
 

@@ -19,6 +19,9 @@ def validate_response(payload, sources):
     answer = payload.get("answer")
     if not isinstance(answer, str) or not answer.strip():
         raise ValueError("Missing answer")
+    false_premise = payload.get("false_premise", False)
+    if type(false_premise) is not bool:
+        raise ValueError("Invalid false premise marker")
     citations = payload.get("citations", [])
     if not isinstance(citations, list):
         raise ValueError("Invalid citations")
@@ -38,6 +41,8 @@ def validate_response(payload, sources):
         raise ValueError("An answer requires evidence")
     if payload["status"] == "answered":
         answer = " ".join(citation["translation"].strip() for citation in verified)
+        if false_premise:
+            answer = "A premissa da pergunta não corresponde às fontes consultadas. " + answer
     return {"status": payload["status"], "answer": answer.strip(), "citations": verified}
 
 
