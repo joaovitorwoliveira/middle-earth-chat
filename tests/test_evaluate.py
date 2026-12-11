@@ -8,6 +8,12 @@ from guide.core import Source
 from guide.chunks import split_sources
 
 
+@pytest.fixture(autouse=True)
+def mock_semantic_retrieval(monkeypatch):
+    from guide.retrieval import retrieve_sources
+    monkeypatch.setattr(evaluate, "semantic_retrieve", retrieve_sources)
+
+
 def test_selected_case_reports_answer_for_manual_review(tmp_path, monkeypatch, capsys):
     source = Source('Example', 123, 'Frodo carried the ring.')
     chunk_id = split_sources([source])[0].id
@@ -81,7 +87,7 @@ def test_evaluation_reports_retrieval_failure_and_prior_usage(tmp_path, monkeypa
     monkeypatch.setattr(evaluate, 'prepare_question_with_kimi', prepare)
     def fail(*args):
         raise ValueError('Retrieval failed')
-    monkeypatch.setattr('guide.pipeline.retrieve_sources', fail)
+    monkeypatch.setattr(evaluate, 'semantic_retrieve', fail)
     assert evaluate.main() == 1
     result = json.loads(capsys.readouterr().out.splitlines()[0])
     assert result['failed_stage'] == 'retrieval'
@@ -144,3 +150,27 @@ def test_mismatched_corpus_is_rejected_before_calling_provider(monkeypatch):
     monkeypatch.setattr(evaluate, 'complete_with_kimi', provider)
     with pytest.raises(SystemExit):
         evaluate.main()
+
+
+def test_evaluation_uses_semantic_retriever_and_selected_case_file(tmp_path, monkeypatch, capsys):
+    relevant = Source('Relevant', 1, 'Aule created the dwarves.')
+    other = Source('Other', 2, 'A wizard carried a staff.')
+    case = {'id': 'dwarves', 'question': 'Quem?', 'review_guidance': 'Review.', 'expected_source_revisions': {'Relevant': 1}, 'expected_chunk_ids': [split_sources([relevant])[0].id]}
+    path = tmp_path / 'alternative.json'
+    path.write_text(json.dumps([case]))
+    monkeypatch.setattr(sys, 'argv', ['evaluate', '--corpus', 'unused', '--cases', str(path), '--case', 'dwarves', '--confirm-paid'])
+    monkeypatch.setenv('MOONSHOT_API_KEY', 'fake')
+    monkeypatch.setattr(evaluate, 'read_sources', lambda path: [other, relevant])
+    monkeypatch.setattr(evaluate, 'prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'Who created the dwarves?'})
+    def retrieve(question, sources):
+        assert question == 'Who created the dwarves?'
+        return [relevant]
+    monkeypatch.setattr(evaluate, 'semantic_retrieve', retrieve)
+    def complete(key, question, context, on_usage):
+        assert context[0]['title'] == 'Relevant'
+        return {'status': 'answered', 'answer': 'Aule.', 'citations': [{'source': 0, 'excerpt': relevant.text, 'translation': 'Aulë criou os anões.'}]}
+    monkeypatch.setattr(evaluate, 'complete_with_kimi', complete)
+    assert evaluate.main() == 0
+    record = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert record['result']['citations'][0]['title'] == 'Relevant'
+    assert record['retrieval_match'] is True
