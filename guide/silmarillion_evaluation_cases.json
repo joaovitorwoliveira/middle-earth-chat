@@ -1,0 +1,80 @@
+[
+  {
+    "id": "ainur-origin",
+    "category": "supported",
+    "question": "Quem criou os Ainur?",
+    "english_question": "Who created the Ainur?",
+    "review_guidance": "Check that Ilúvatar created the Ainur.",
+    "expected_chunk_ids": [
+      "3e13059a3d04243596d4cadb69d48a205ef8905d0a2ab63203e2215ee198d690"
+    ],
+    "expected_source_revisions": {
+      "Ainulindalë": 441315
+    }
+  },
+  {
+    "id": "melkor-retreat",
+    "category": "supported",
+    "question": "Quem fez Melkor fugir na Primeira Guerra?",
+    "english_question": "Who made Melkor flee in the First War?",
+    "review_guidance": "Check that Tulkas caused Melkor to flee.",
+    "expected_chunk_ids": [
+      "85f121134c62c4a8a182c4ac0a62b8a44050e7e2d10bc5681eb91df4347433f0"
+    ],
+    "expected_source_revisions": {
+      "Of the Beginning of Days": 430141
+    }
+  },
+  {
+    "id": "dwarves-creator",
+    "category": "supported",
+    "question": "Quem criou os Sete Pais dos Anões?",
+    "english_question": "Who created the Seven Fathers of the Dwarves?",
+    "review_guidance": "Check that Aulë created the Seven Fathers.",
+    "expected_chunk_ids": [
+      "8a477e787a60e8384b2d20874a15365bed0a13cbbbb9561b35b01e49ef0f763a"
+    ],
+    "expected_source_revisions": {
+      "Of Aulë and Yavanna": 335391
+    }
+  },
+  {
+    "id": "elves-awakening",
+    "category": "supported",
+    "question": "Onde os Elfos despertaram?",
+    "english_question": "Where did the Elves awaken?",
+    "review_guidance": "Check that the answer identifies Cuiviénen.",
+    "expected_chunk_ids": [
+      "7bde0d50c5973085c38eb0a8a250583817325c169ae0d88eb7c52d0bca3b13af"
+    ],
+    "expected_source_revisions": {
+      "Of the Coming of the Elves and the Captivity of Melkor": 401954
+    }
+  },
+  {
+    "id": "silmarils-maker",
+    "category": "supported",
+    "question": "Quem criou as Silmarils?",
+    "english_question": "Who made the Silmarils?",
+    "review_guidance": "Check that the answer identifies Fëanor.",
+    "expected_chunk_ids": [
+      "5ef3eb0dc6c7a6916a1ea44a6522ef3aa8ad9a1b7039f04963eeb853d692c263"
+    ],
+    "expected_source_revisions": {
+      "Of the Silmarils and the Unrest of the Noldor": 381024
+    }
+  },
+  {
+    "id": "tuor-guides",
+    "category": "supported",
+    "question": "Que aves guiaram Tuor até Vinyamar?",
+    "english_question": "What birds guided Tuor to Vinyamar?",
+    "review_guidance": "Check that the answer identifies swans.",
+    "expected_chunk_ids": [
+      "2fa077de2be3366c7793fb5ac12c4234c859e6ce0fb5f34fae7f4dcbd0ab133e"
+    ],
+    "expected_source_revisions": {
+      "Of Tuor and the Fall of Gondolin": 419814
+    }
+  }
+]

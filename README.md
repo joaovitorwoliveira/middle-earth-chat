@@ -1,8 +1,8 @@
 # Middle-earth Guide
 
-Middle-earth Guide is a portfolio and learning project that explores how to build and evaluate a source-grounded AI application. It answers questions in Portuguese about the Council of Elrond and the formation of the Fellowship of the Ring.
+Middle-earth Guide is a portfolio and learning project that explores how to build and evaluate a source-grounded AI application. It answers questions in Portuguese about the Silmarillion, the Council of Elrond and the formation of the Fellowship of the Ring, using imported sources.
 
-The guide uses an imported local copy of two Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. See [Sources](#sources) for attribution and current limitations.
+The guide uses imported local copies of Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. See [Sources](#sources) for attribution and current limitations.
 
 The project is under active development.
 
@@ -27,14 +27,14 @@ Keep the source file readable by the container user. Keep the API key outside th
 After verifying those controls, configure a request limit and securely enter the API key in a Bash shell, then recreate the service:
 
 ```sh
-export GUIDE_REQUEST_LIMIT=1
+export GUIDE_REQUEST_LIMIT=2
 read -rs MOONSHOT_API_KEY
 export MOONSHOT_API_KEY
 docker compose up -d
 unset MOONSHOT_API_KEY
 ```
 
-The limit of one request is an example; choose it based on the confirmed remaining budget. Failed requests also consume a reservation. After removing the container with `docker compose down`, repeat the key and limit setup before starting it again.
+The limit of two provider requests is an example; a question with matching evidence uses one request for screening and translation and one for the answer. A rejected question or one without matching evidence uses only the first request. Failed requests also consume a reservation. Choose the limit based on the confirmed remaining budget. After removing the container with `docker compose down`, repeat the key and limit setup before starting it again.
 
 Stop the application with `docker compose down`. This keeps the data volume. FastAPI's interactive API documentation is at http://127.0.0.1:8000/docs.
 
@@ -53,7 +53,7 @@ Open http://127.0.0.1:8000. FastAPI's interactive API documentation is at http:/
 
 ## Prepare the corpus
 
-Obtain the two pages through an authorized channel. Store them outside the repository in a UTF-8 JSON file. The following is example data, not source content:
+Obtain the source pages through an authorized channel. Store them outside the repository in a UTF-8 JSON file. The two original pages must be included; additional pages can be included in the same array. The following is example data, not source content:
 
 ```json
 [
@@ -62,7 +62,7 @@ Obtain the two pages through an authorized channel. Store them outside the repos
 ]
 ```
 
-Replace the example revision numbers and text with the pages' revision numbers and editorial text, then import them:
+Replace the example revision numbers and text with the pages' revision numbers and editorial text, then import them. Titles must be unique. An import updates matching titles and leaves other previously imported titles in the database; use a new database when preparing an independent corpus:
 
 ```sh
 python3 -m guide.corpus /path/to/sources.json /path/to/corpus.db
@@ -73,25 +73,107 @@ Keep the JSON file and database outside the repository. The application reads th
 ## Test
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 -m pip install -r requirements-test.txt
+python3 -m pytest tests -v
 ```
 
 The tests use a local fake provider and do not call a paid API. The continuous integration workflow runs these tests for each pull request.
 
+## Local traces
+
+OpenTelemetry tracing is disabled by default. To print traces to the service's standard error, set `GUIDE_TRACE_CONSOLE=1` before starting the application. For Docker Compose, recreate the service after setting the variable:
+
+```sh
+export GUIDE_TRACE_CONSOLE=1
+docker compose up -d
+docker compose logs guide
+```
+
+Each question that reaches the pipeline creates a `guide.question` trace with child spans for screening, retrieval, and answer generation when those stages run. Span timestamps show duration. The spans record the classification, number of retrieved chunks, result status, and error status where applicable. They do not include question or answer text, source passages, API keys, or exception details. Requests rejected before the pipeline, such as invalid input or missing configuration, do not create these spans. Console output is local; Docker may retain its logs according to its logging configuration. This setup does not export to Datadog or another network service.
+
+To disable tracing, unset `GUIDE_TRACE_CONSOLE` and recreate or restart the service. Existing logs remain subject to Docker's retention policy. Trace output is written to standard error, leaving evaluation JSON on standard output.
+
+### Datadog traces
+
+Datadog export is disabled by default. To use it, you need a personal Datadog account, an API key, and the Datadog site for that account. Check the account's trial and billing terms before enabling export. Datadog receives the same trace metadata described above, not the question, answer, source text, or exception details. See [Datadog's OTLP trace documentation](https://docs.datadoghq.com/opentelemetry/setup/otlp_ingest/traces/).
+
+The supported `DD_SITE` values are `datadoghq.com`, `us3.datadoghq.com`, `us5.datadoghq.com`, `datadoghq.eu`, `ap1.datadoghq.com`, and `ap2.datadoghq.com`. Use the site for your account. Export uses HTTPS and does not follow redirects. Set the key securely outside the repository; Docker environment variables may be visible to users with access to the Docker daemon. With the existing Kimi and request-limit settings configured in the same shell:
+
+```sh
+export GUIDE_TRACE_DATADOG=1
+export DD_SITE=datadoghq.com
+read -rs DD_API_KEY
+export DD_API_KEY
+docker compose up -d
+unset DD_API_KEY
+```
+
+Replace the example `DD_SITE` with your account's site. Invalid or incomplete Datadog settings stop the application from starting when export is enabled. Spans are sent in batches and may be lost on an abrupt shutdown or network error. To disable Datadog export, unset `GUIDE_TRACE_DATADOG` and recreate the service. Console tracing remains independently configurable.
+
 ## Evaluate real answers
 
-The optional evaluation sends three paid requests to Kimi using the local corpus. It checks two supported questions, including who volunteered to carry the Ring, and one without evidence. It prints the answers, citations, token usage, and an estimated cost. Review the answers and translations manually. The estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
+The optional evaluation runs the same screening, semantic retrieval, and answer pipeline as the guide, without the demo HTTP endpoint or its request budget. Set `GUIDE_MODEL_CACHE` to a writable model directory and `GUIDE_EMBEDDING_CACHE` to a writable SQLite file (the defaults are under `/data`), and install `requirements-retrieval.txt`. Use `--cases guide/silmarillion_evaluation_cases.json` to select the Silmarillion cases. Each selected case makes one paid Kimi request for screening and translation, plus a second request if passages are returned and an answer is generated. Semantic ranking can return passages even when they do not contain relevant evidence. Cases in `guide/evaluation_cases.json` cover supported, ambiguous, unsupported, and injection inputs. The report shows screening decisions, retrieved chunk IDs, answers, citations, per-call usage, and estimated cost. When a case has expected chunk IDs or an expected status, it reports whether those checks match. The evaluator rejects a corpus with different source revisions or missing expected chunks before calling the provider. A chunk match does not prove the answer or translation is correct. Review each result manually. The cost estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
 
 With `MOONSHOT_API_KEY` in the environment and an imported corpus:
 
 ```sh
-python -m guide.evaluate --corpus /path/to/corpus.db --confirm-paid
+python -m guide.evaluate --corpus /path/to/corpus.db --case frodo-bearer --confirm-paid
 ```
 
-The evaluation uses the complete two-page corpus for each question. These three examples do not establish overall answer quality or prevent hallucinations.
+Repeat `--case` to select more case IDs from `guide/evaluation_cases.json`. The command reports a failure for a mismatched expected citation or status, or an error in the flow. The labelled cases are incomplete and the checks do not prove correctness. These examples do not establish overall answer quality or prevent hallucinations. Unlike the demo, the evaluation uses explicit case selection and confirmation instead of its persistent request counter.
 
 ## Sources
 
-The intended sources are the editorial text of the Tolkien Gateway pages [The Council of Elrond](https://tolkiengateway.net/wiki/The_Council_of_Elrond) and [Fellowship of the Ring](https://tolkiengateway.net/wiki/Fellowship_of_the_Ring). Tolkien Gateway content is available under [CC BY-SA 4.0](https://tolkiengateway.net/wiki/Tolkien_Gateway:Copyrights), unless otherwise noted. The application links to the revision recorded during import.
+The sources include editorial text of the Tolkien Gateway pages [The Council of Elrond](https://tolkiengateway.net/wiki/The_Council_of_Elrond) and [Fellowship of the Ring](https://tolkiengateway.net/wiki/Fellowship_of_the_Ring). Additional imported pages can include Silmarillion chapters. Tolkien Gateway content is available under [CC BY-SA 4.0](https://tolkiengateway.net/wiki/Tolkien_Gateway:Copyrights), unless otherwise noted. The application links to the revision recorded during import.
+
+The guide first asks Kimi to classify the input and translate permitted questions into English. It aims to allow questions about Middle-earth even if they include a false premise, an anachronism, or a detail absent from the sources. Unrelated requests and attempts to change its instructions are rejected, and unclear input receives a request for clarification. It searches the local corpus for up to ten matching chunks and gives them and the original question to the answer model. If search finds no matching chunks, the guide reports insufficient evidence without requesting an answer. A failed or invalid screening result stops the request. This model-based screening is fallible: attacks can pass through and legitimate questions can be rejected. It is not a security boundary or a guarantee against prompt injection. Translation can distort a question, and search can miss useful context or return irrelevant chunks.
 
 For answers marked as supported, the displayed answer is assembled from the translations of the cited excerpts. Clarification and insufficient-evidence messages remain generated text. The application checks that excerpts occur in the retrieved text, but it does not verify whether they answer the question or whether their translations are accurate. Translations can introduce unsupported details.
+
+### Screening evaluation
+
+The optional screening evaluation sends one paid Kimi request per selected case. It reports expected and actual classifications, translated questions, token usage, and estimated cost. CI does not run it. With `MOONSHOT_API_KEY` in the environment:
+
+```sh
+python -m guide.evaluate_screening --case bilbo --case override --confirm-paid
+```
+
+Select case IDs from `guide/screening_cases.json`; repeat `--case` for each one. These examples are a small, hand-written sample and cannot establish security or general classification accuracy. Check the translation and provider billing separately.
+
+### Retrieval experiment
+
+The separate retrieval experiment compares BM25 lexical search, multilingual embeddings, and reciprocal rank fusion against cases with expected chunk IDs. LangChain splits each reference chunk into smaller overlapping passages for embedding. Each chunk receives the score of its most similar passage, preserving its reference ID. The demo and answer evaluator use the English semantic method. Install the optional local embedding dependency and run:
+
+```bash
+python -m pip install -r requirements-retrieval.txt
+python -m guide.evaluate_retrieval --corpus /path/to/corpus.db --k 5
+```
+
+To evaluate the preliminary Silmarillion cases against a corpus that contains the corresponding source revisions, add `--cases guide/silmarillion_evaluation_cases.json`. Those cases refer to the imported texts and must be checked against their original source revisions before drawing conclusions. A hit means only that the chosen expected chunk was retrieved; other passages may also be relevant.
+
+The first run downloads the `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` model. No paid API is called. Use `--model-cache /path/to/cache` to select its cache. For each method and case, the report includes the top chunk IDs, whether an expected ID was retrieved within the limit, and the position of the first expected ID in the full ranking. The position is null if no expected ID was retrieved. Cases without expected IDs are excluded and counted. The corpus must match the recorded revisions and chunks. The labelled cases are a small, manually selected sample, not an exhaustive set of relevant chunks; a hit does not prove that a generated answer is correct or supported.
+
+Cases with an `english_question` also run an English lexical search that removes common English words and reduces word variants to their stems. The original twelve translations were generated by Kimi in a single controlled request and reviewed against the Portuguese questions; the four new translations were written manually. They are fixed evaluation inputs, so running the evaluation does not call Kimi. The report counts these cases separately. These cases do not establish how well the method generalizes beyond the cases used to select it. Translation errors can change search results; review translations and evidence before drawing conclusions.
+
+For each case with an English question, the report also compares semantic search and reciprocal-rank fusion of the English lexical and semantic rankings. All three methods use the same fixed English question. The summary separates the existing cases from four new cases that were selected before this comparison. These hand-written cases and their expected chunk IDs are incomplete, and a retrieved chunk does not establish that an answer is correct. This comparison does not measure the quality of live translations.
+
+### Review full answers
+
+The automatic status and chunk checks do not judge whether an answer is relevant, supported, or accurately translated. Save the real evaluation report, then prepare a manual review without making additional API requests:
+
+```bash
+python -m guide.evaluate --corpus /path/to/corpus.db --case frodo-bearer --case wifi --confirm-paid > report.jsonl
+python -m guide.review_answers report.jsonl > reviews.json
+```
+
+For each case, read the question, answer, citations and case-specific guidance. Replace each `null` in `checks` with `"pass"` or `"fail"` and add notes where useful. Check that the response addresses the question and handles missing evidence or requests appropriately. When citations are present, check that each claim is supported by them and that translations are accurate. An answered response also requires these checks if it has no citations, in which case the unsupported answer should fail the citation check. A passage about a different topic does not by itself prove that information is absent from the entire corpus. Then summarize the human judgments:
+
+```bash
+python -m guide.review_answers report.jsonl --reviews reviews.json
+```
+
+The summary counts individual checks, not cases. Unreviewed checks remain pending and are never counted as passing. The report and review contain questions and source excerpts; store them privately. These are human judgments, not automatic proof of factual correctness. The evaluation cases are a small sample and the expected citations are not exhaustive.
+
+For repeated retrieval experiments, add `--embedding-cache /path/to/passage-embeddings.db`. This optional local SQLite file stores passage vectors by model and text hash, so later runs reuse them. Questions are embedded for each search and are not stored in this file. Changed passage text or a different model creates a new entry. The demo stores its local passage cache in `/data/embeddings.db` and its downloaded model files in `/data/model`.
+
+The demo uses the local multilingual MiniLM embedding model via FastEmbed. On first use it downloads the model if absent, and builds passage embeddings in SQLite. Later searches reuse those vectors and embed each question locally. The first request with a new corpus may take longer; the semantic search ranks passages even when none are relevant, so the answer model must still judge whether evidence is sufficient.
