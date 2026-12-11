@@ -173,3 +173,5 @@ python -m guide.review_answers report.jsonl --reviews reviews.json
 ```
 
 The summary counts individual checks, not cases. Unreviewed checks remain pending and are never counted as passing. The report and review contain questions and source excerpts; store them privately. These are human judgments, not automatic proof of factual correctness. The evaluation cases are a small sample and the expected citations are not exhaustive.
+
+For repeated retrieval experiments, add `--embedding-cache /path/to/passage-embeddings.db`. This optional local SQLite file stores passage vectors by model and text hash, so later runs reuse them. Questions are embedded for each search and are not stored in this file. Changed passage text or a different model creates a new entry. This cache is experimental and is not used by the demo.
