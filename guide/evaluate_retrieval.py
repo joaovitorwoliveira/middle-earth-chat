@@ -5,6 +5,7 @@ from pathlib import Path
 from guide.chunks import split_sources
 from guide.corpus import read_sources
 from guide.evaluate import CASES_PATH
+from guide.embedding_cache import PassageEmbeddingCache
 from guide.retrieval import english_lexical_search, hybrid_search, lexical_search, semantic_search
 
 
@@ -43,16 +44,23 @@ def main():
     parser.add_argument('--k', type=int, default=5)
     parser.add_argument('--model-cache', default=None)
     parser.add_argument('--cases', default=CASES_PATH)
+    parser.add_argument('--embedding-cache', default=None, help='Optional SQLite cache for source passage embeddings')
     args = parser.parse_args()
     if args.k < 1:
         parser.error('k must be positive')
     from fastembed import TextEmbedding
-    model = TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', cache_dir=args.model_cache)
+    model_name = 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2'
+    model = TextEmbedding(model_name, cache_dir=args.model_cache)
+    embed = lambda texts: (vector.tolist() for vector in model.embed(texts))
+    cache = PassageEmbeddingCache(args.embedding_cache, model_name, embed) if args.embedding_cache else None
     cases = json.loads(Path(args.cases).read_text(encoding='utf-8'))
     try:
-        records = list(evaluate(cases, read_sources(args.corpus), lambda texts: (vector.tolist() for vector in model.embed(texts)), args.k))
+        records = list(evaluate(cases, read_sources(args.corpus), cache or embed, args.k))
     except ValueError as error:
         parser.error(str(error))
+    finally:
+        if cache:
+            cache.close()
     for record in records:
         print(json.dumps(record, ensure_ascii=False))
     print(json.dumps({'evaluated': len(records), 'excluded_without_expected_chunks': len(cases) - len(records),
