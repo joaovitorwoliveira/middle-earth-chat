@@ -43,6 +43,10 @@ def validate_response(payload, sources):
         answer = " ".join(citation["translation"].strip() for citation in verified)
         if false_premise:
             answer = "A premissa da pergunta não corresponde às fontes consultadas. " + answer
+    if payload["status"] == "insufficient":
+        answer = "Não encontrei nos trechos consultados informações suficientes para responder a toda a pergunta."
+        if verified:
+            answer += " Os trechos abaixo são apresentados como informações relacionadas, não como prova de ausência."
     return {"status": payload["status"], "answer": answer.strip(), "citations": verified}
 
 
