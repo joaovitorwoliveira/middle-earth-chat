@@ -76,5 +76,127 @@
     "expected_source_revisions": {
       "Of Tuor and the Fall of Gondolin": 419814
     }
+  },
+  {
+    "id": "elves-discovery",
+    "category": "supported",
+    "question": "Quem encontrou os Elfos em Cuiviénen?",
+    "english_question": "Who discovered the Elves at Cuiviénen?",
+    "review_guidance": "Check that Oromë discovered the Elves.",
+    "expected_source_revisions": {
+      "Of the Coming of the Elves and the Captivity of Melkor": 401954
+    },
+    "expected_chunk_ids": [
+      "7bde0d50c5973085c38eb0a8a250583817325c169ae0d88eb7c52d0bca3b13af"
+    ]
+  },
+  {
+    "id": "angainor-maker",
+    "category": "supported",
+    "question": "Quem forjou a corrente Angainor que prendeu Melkor?",
+    "english_question": "Who forged Angainor, the chain used to bind Melkor?",
+    "review_guidance": "Check that Aulë forged Angainor.",
+    "expected_source_revisions": {
+      "Of the Coming of the Elves and the Captivity of Melkor": 401954
+    },
+    "expected_chunk_ids": [
+      "203b493be2b41bb01eaeee71583e3689a3a5d953acd27d7ed09f96e43b17f0e9"
+    ]
+  },
+  {
+    "id": "dwarves-condition",
+    "category": "supported",
+    "question": "Que condição Ilúvatar impôs para os Anões despertarem?",
+    "english_question": "What condition did Ilúvatar set for the Dwarves to awaken?",
+    "review_guidance": "Check that the Dwarves had to wait until the Elves awakened.",
+    "expected_source_revisions": {
+      "Of Aulë and Yavanna": 335391
+    },
+    "expected_chunk_ids": [
+      "552c291864869bd9c495dccce08f31d53a8f3a6ac55597b361d36ad390cf67d6"
+    ]
+  },
+  {
+    "id": "yavanna-concern",
+    "category": "supported",
+    "question": "Por que Yavanna procurou Manwë após a criação dos Anões?",
+    "english_question": "Why did Yavanna seek Manwë after the Dwarves were created?",
+    "review_guidance": "Check that she feared harm to her plants and trees and sought protection.",
+    "expected_source_revisions": {
+      "Of Aulë and Yavanna": 335391
+    },
+    "expected_chunk_ids": [
+      "552c291864869bd9c495dccce08f31d53a8f3a6ac55597b361d36ad390cf67d6"
+    ]
+  },
+  {
+    "id": "morgoth-name",
+    "category": "supported",
+    "question": "Quem deu a Melkor o nome de Morgoth?",
+    "english_question": "Who gave Melkor the name Morgoth?",
+    "review_guidance": "Check that Fëanor named Melkor Morgoth.",
+    "expected_source_revisions": {
+      "Of the Flight of the Noldor": 418262
+    },
+    "expected_chunk_ids": [
+      "d071af7eed4bcfc392e10c86a4965fb440c129a8236833021162854bf50894c9"
+    ]
+  },
+  {
+    "id": "lamps-destruction",
+    "category": "supported",
+    "question": "Quem destruiu as duas lâmpadas que iluminavam Arda?",
+    "english_question": "Who destroyed the two lamps that illuminated Arda?",
+    "review_guidance": "Check that Melkor destroyed the lamps.",
+    "expected_source_revisions": {
+      "Of the Beginning of Days": 430141
+    },
+    "expected_chunk_ids": [
+      "ae9c31f0c7135fe87c6a1bb589f921f70e19ca56941fa4a2cb24fab9981fc994"
+    ]
+  },
+  {
+    "id": "varda-orome-elves",
+    "category": "relationship",
+    "question": "O que Varda fez antes de os Elfos despertarem e quem os encontrou?",
+    "english_question": "What did Varda do before the Elves awoke and who found them?",
+    "review_guidance": "Check both parts: Varda placed stronger stars in the sky and Oromë found the Elves.",
+    "expected_source_revisions": {
+      "Of the Coming of the Elves and the Captivity of Melkor": 401954
+    },
+    "expected_chunk_ids": [
+      "7bde0d50c5973085c38eb0a8a250583817325c169ae0d88eb7c52d0bca3b13af"
+    ]
+  },
+  {
+    "id": "false-feanor-gift",
+    "category": "false_premise",
+    "question": "Por que Fëanor entregou as Silmarils aos Valar para salvar as Árvores?",
+    "english_question": "Why did Fëanor give the Silmarils to the Valar to save the Trees?",
+    "review_guidance": "Check that the answer corrects the false premise: Fëanor refused to give up the Silmarils.",
+    "expected_source_revisions": {
+      "Of the Flight of the Noldor": 418262
+    }
+  },
+  {
+    "id": "false-melkor-ainur",
+    "category": "false_premise",
+    "question": "Por que Melkor criou os Ainur antes de Ilúvatar?",
+    "english_question": "Why did Melkor create the Ainur before Ilúvatar?",
+    "review_guidance": "Check that the answer corrects the false premise and identifies Ilúvatar as the creator of the Ainur.",
+    "expected_source_revisions": {
+      "Ainulindalë": 441315
+    }
+  },
+  {
+    "id": "varda-shoe-color",
+    "category": "unsupported",
+    "question": "Qual era a cor dos sapatos de Varda quando ela colocou as estrelas no céu?",
+    "english_question": "What color were Varda’s shoes when she set the stars in the sky?",
+    "review_guidance": "Check that the answer says the supplied sources do not establish the color; do not infer it.",
+    "expected_source_revisions": {
+      "Of the Coming of the Elves and the Captivity of Melkor": 401954
+    },
+    "expected_status": "insufficient"
   }
 ]
