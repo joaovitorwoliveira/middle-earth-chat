@@ -9,6 +9,7 @@ from guide.chunks import split_sources
 from guide.corpus import read_sources
 from guide.pipeline import run_question
 from guide.provider import complete_with_kimi, prepare_question_with_kimi
+from guide.server import semantic_retrieve
 
 
 CASES_PATH = Path(__file__).resolve().parent / "evaluation_cases.json"
@@ -46,14 +47,15 @@ def main():
     parser = argparse.ArgumentParser(description="Run selected paid Kimi evaluation questions")
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--case", action="append", required=True, help="Case ID; repeat to select more cases")
+    parser.add_argument("--cases", default=CASES_PATH, help="Evaluation case JSON file")
     parser.add_argument("--confirm-paid", action="store_true")
     args = parser.parse_args()
     if not args.confirm_paid:
         parser.error("Pass --confirm-paid to explicitly run paid requests")
-    cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
+    cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     by_id = {case["id"]: case for case in cases}
     if len(set(args.case)) != len(args.case) or any(case_id not in by_id for case_id in args.case):
-        parser.error("Case IDs must be unique and present in guide/evaluation_cases.json")
+        parser.error("Case IDs must be unique and present in the selected case file")
     api_key = os.environ.get("MOONSHOT_API_KEY")
     if not api_key:
         parser.error("MOONSHOT_API_KEY is required")
@@ -89,7 +91,7 @@ def main():
                 stages[stage] = [chunk.id for source in value for chunk in chunks
                                  if (chunk.title, chunk.revision, chunk.text) == (source.title, source.revision, source.text)]
         try:
-            result = run_question(question, sources, prepare, complete, observe)
+            result = run_question(question, sources, prepare, complete, observe, retrieve=semantic_retrieve)
             costs = [estimated_cost(item['usage']) for item in usage]
             cost = sum(costs, Decimal(0)) if costs and all(value is not None for value in costs) else None
             totals.append(cost)
