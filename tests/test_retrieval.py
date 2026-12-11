@@ -146,3 +146,12 @@ def test_semantic_search_finds_relevant_passage_at_end_of_chunk():
                 vectors.append([0, 1])
         return vectors
     assert semantic_search('question', chunks, embed)[0] == chunks[0].id
+
+
+def test_semantic_retrieval_returns_most_relevant_passage():
+    from guide.retrieval import retrieve_semantic_sources
+    sources = [Source('Unrelated', 1, 'A wizard carried a staff.'), Source('Relevant', 2, 'Aule made the dwarves.')]
+    def embed(texts):
+        return [[1, 0] if index == 0 or 'Aule' in text else [0, 1] for index, text in enumerate(texts)]
+    result = retrieve_semantic_sources('Who created the dwarves?', sources, embed, limit=1)
+    assert result[0].title == 'Relevant'

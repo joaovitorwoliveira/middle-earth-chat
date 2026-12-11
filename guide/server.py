@@ -1,5 +1,7 @@
 import os
 import sqlite3
+from functools import lru_cache
+from threading import Lock
 from pathlib import Path
 from urllib.error import URLError
 
@@ -10,12 +12,35 @@ from starlette.concurrency import run_in_threadpool
 
 from guide.budget import Budget
 from guide.corpus import read_sources
+from guide.embedding_cache import PassageEmbeddingCache
+from guide.retrieval import retrieve_semantic_sources
 from guide.pipeline import run_question
 from guide.provider import complete_with_kimi, prepare_question_with_kimi
 
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI()
+
+
+MODEL_NAME = 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2'
+model_lock = Lock()
+
+
+@lru_cache(maxsize=1)
+def embedding_model():
+    from fastembed import TextEmbedding
+    return TextEmbedding(MODEL_NAME, cache_dir=os.environ.get('GUIDE_MODEL_CACHE', '/data/model'), threads=1)
+
+
+def semantic_retrieve(question, sources):
+    with model_lock:
+        model = embedding_model()
+        cache = PassageEmbeddingCache(os.environ.get('GUIDE_EMBEDDING_CACHE', '/data/embeddings.db'), MODEL_NAME,
+                                      lambda texts: (vector.tolist() for vector in model.embed(texts)))
+        try:
+            return retrieve_semantic_sources(question, sources, cache)
+        finally:
+            cache.close()
 
 
 class LimitReached(Exception):
@@ -51,7 +76,7 @@ def generate_answer(question):
         def complete(q, context):
             reserve()
             return complete_with_kimi(key, q, context)
-        return run_question(question, references, prepare, complete)
+        return run_question(question, references, prepare, complete, retrieve=semantic_retrieve)
     except LimitReached:
         return JSONResponse(status_code=429, content={"error": "O limite de uso da demo foi atingido."})
     except (ValueError, KeyError, IndexError, TypeError, OSError, URLError, sqlite3.Error):

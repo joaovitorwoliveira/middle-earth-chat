@@ -3,14 +3,15 @@ from guide.retrieval import retrieve_sources
 from guide.telemetry import stage
 
 
-def run_question(question, sources, prepare, complete, observe=lambda stage, value: None):
+def run_question(question, sources, prepare, complete, observe=lambda stage, value: None, retrieve=None):
+    retrieve = retrieve or retrieve_sources
     with stage('guide.question') as span:
-        result = process_question(question, sources, prepare, complete, observe)
+        result = process_question(question, sources, prepare, complete, observe, retrieve)
         span.set_attribute('guide.outcome', result['status'])
         return result
 
 
-def process_question(question, sources, prepare, complete, observe):
+def process_question(question, sources, prepare, complete, observe, retrieve):
     with stage('guide.screening') as span:
         prepared = prepare(question)
         span.set_attribute('guide.decision', prepared['decision'])
@@ -23,7 +24,7 @@ def process_question(question, sources, prepare, complete, observe):
         return {'status': 'clarify', 'answer': 'Podes reformular a pergunta e dizer como ela se relaciona com a Terra-média?', 'citations': []}
     observe('retrieval_started', None)
     with stage('guide.retrieval') as span:
-        selected = retrieve_sources(prepared['question'], sources)
+        selected = retrieve(prepared['question'], sources)
         span.set_attribute('guide.chunks.count', len(selected))
     observe('retrieval', selected)
     if not selected:
