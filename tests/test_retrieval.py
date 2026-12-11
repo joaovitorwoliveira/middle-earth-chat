@@ -1,7 +1,12 @@
+import json
+import sys
+from types import SimpleNamespace
+
 import pytest
 
 from guide.chunks import split_sources
 from guide.core import Source
+from guide import evaluate_retrieval
 from guide.evaluate_retrieval import evaluate
 from guide.retrieval import english_lexical_search, hybrid_search, lexical_search, retrieve_sources, semantic_search
 
@@ -41,6 +46,44 @@ def test_evaluation_reports_english_search_when_translation_is_supplied(sources,
             'expected_chunk_ids': [chunks[0].id], 'expected_source_revisions': {'Example': 1}}
     result = next(evaluate([case], sources, lambda texts: [[1, 0] for _ in texts], 1))
     assert result['results']['english_lexical']['hit']
+    assert {'english_lexical', 'english_semantic', 'english_hybrid'} <= result['results'].keys()
+
+
+def test_english_hybrid_combines_complementary_rankings():
+    sources = [Source('Example', 7, 'Frodo carried the ring. ' * 25), Source('Other', 8, 'Bilbo volunteered to carry it.')]
+    chunks = split_sources(sources)
+    case = {'id': 'case', 'question': 'irrelevant', 'english_question': 'Who volunteered?',
+            'expected_chunk_ids': [chunks[-1].id], 'expected_source_revisions': {'Example': 7, 'Other': 8}}
+    def embed(texts):
+        return [[1, 0] if index == 0 or 'Bilbo' in text else [0, 1] for index, text in enumerate(texts)]
+    result = next(evaluate([case], sources, embed, 1))
+    assert result['results']['english_lexical']['chunk_ids'] == [chunks[-1].id]
+    assert result['results']['english_hybrid']['hit']
+
+
+def test_cli_reports_english_comparison_by_case_group(sources, chunks, tmp_path, monkeypatch, capsys):
+    cases = [{'id': 'new-case', 'question': 'Frodo', 'english_question': 'Frodo', 'evaluation_group': 'new',
+              'expected_chunk_ids': [chunks[0].id], 'expected_source_revisions': {'Example': 1}}]
+    path = tmp_path / 'cases.json'
+    path.write_text(json.dumps(cases), encoding='utf-8')
+    class Model:
+        def __init__(self, *args, **kwargs):
+            pass
+        def embed(self, texts):
+            class Vector:
+                def tolist(self):
+                    return [1, 0]
+            return [Vector() for _ in texts]
+    monkeypatch.setitem(sys.modules, 'fastembed', SimpleNamespace(TextEmbedding=Model))
+    monkeypatch.setattr(evaluate_retrieval, 'CASES_PATH', path)
+    monkeypatch.setattr(evaluate_retrieval, 'read_sources', lambda path: sources)
+    monkeypatch.setattr(sys, 'argv', ['evaluate_retrieval', '--corpus', 'unused', '--k', '3'])
+    evaluate_retrieval.main()
+    records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert records[0]['evaluation_group'] == 'new'
+    assert records[-1]['english_comparison']['new']['evaluated'] == 1
+    assert records[-1]['english_comparison']['new']['hits']['english_lexical'] == 1
+    assert records[-1]['english_comparison']['existing']['evaluated'] == 0
 
 
 def test_semantic_and_fusion_rank_by_expected_evidence(chunks):
