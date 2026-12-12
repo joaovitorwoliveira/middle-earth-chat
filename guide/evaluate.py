@@ -49,6 +49,7 @@ def main():
     parser.add_argument("--case", action="append", required=True, help="Case ID; repeat to select more cases")
     parser.add_argument("--cases", default=CASES_PATH, help="Evaluation case JSON file")
     parser.add_argument("--confirm-paid", action="store_true")
+    parser.add_argument("--langchain", action="store_true", help="Run the separate LangChain experiment")
     args = parser.parse_args()
     if not args.confirm_paid:
         parser.error("Pass --confirm-paid to explicitly run paid requests")
@@ -91,7 +92,11 @@ def main():
                 stages[stage] = list(dict.fromkeys(chunk.id for source in value for chunk in chunks
                                  if chunk.title == source.title and chunk.revision == source.revision and chunk.text in source.text))
         try:
-            result = run_question(question, sources, prepare, complete, observe, retrieve=hybrid_retrieve)
+            if args.langchain:
+                from guide.langchain_experiment import build_chain
+                result = build_chain(sources, prepare, hybrid_retrieve, complete, observe).invoke(question)
+            else:
+                result = run_question(question, sources, prepare, complete, observe, retrieve=hybrid_retrieve)
             costs = [estimated_cost(item['usage']) for item in usage]
             cost = sum(costs, Decimal(0)) if costs and all(value is not None for value in costs) else None
             totals.append(cost)
