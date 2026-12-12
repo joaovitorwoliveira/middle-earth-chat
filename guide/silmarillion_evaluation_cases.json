@@ -10,7 +10,11 @@
     ],
     "expected_source_revisions": {
       "Ainulindalë": 441315
-    }
+    },
+    "expected_answer_any": [
+      "Ilúvatar",
+      "Iluvatar"
+    ]
   },
   {
     "id": "melkor-retreat",
@@ -23,7 +27,10 @@
     ],
     "expected_source_revisions": {
       "Of the Beginning of Days": 430141
-    }
+    },
+    "expected_answer_any": [
+      "Tulkas"
+    ]
   },
   {
     "id": "dwarves-creator",
@@ -36,7 +43,11 @@
     ],
     "expected_source_revisions": {
       "Of Aulë and Yavanna": 335391
-    }
+    },
+    "expected_answer_any": [
+      "Aulë",
+      "Aule"
+    ]
   },
   {
     "id": "elves-awakening",
@@ -49,7 +60,11 @@
     ],
     "expected_source_revisions": {
       "Of the Coming of the Elves and the Captivity of Melkor": 401954
-    }
+    },
+    "expected_answer_any": [
+      "Cuiviénen",
+      "Cuivienen"
+    ]
   },
   {
     "id": "silmarils-maker",
@@ -62,7 +77,11 @@
     ],
     "expected_source_revisions": {
       "Of the Silmarils and the Unrest of the Noldor": 381024
-    }
+    },
+    "expected_answer_any": [
+      "Fëanor",
+      "Feanor"
+    ]
   },
   {
     "id": "tuor-guides",
@@ -75,7 +94,10 @@
     ],
     "expected_source_revisions": {
       "Of Tuor and the Fall of Gondolin": 419814
-    }
+    },
+    "expected_answer_any": [
+      "cisne"
+    ]
   },
   {
     "id": "elves-discovery",
@@ -88,6 +110,10 @@
     },
     "expected_chunk_ids": [
       "7bde0d50c5973085c38eb0a8a250583817325c169ae0d88eb7c52d0bca3b13af"
+    ],
+    "expected_answer_any": [
+      "Oromë",
+      "Orome"
     ]
   },
   {
@@ -101,6 +127,10 @@
     },
     "expected_chunk_ids": [
       "203b493be2b41bb01eaeee71583e3689a3a5d953acd27d7ed09f96e43b17f0e9"
+    ],
+    "expected_answer_any": [
+      "Aulë",
+      "Aule"
     ]
   },
   {
@@ -114,6 +144,10 @@
     },
     "expected_chunk_ids": [
       "552c291864869bd9c495dccce08f31d53a8f3a6ac55597b361d36ad390cf67d6"
+    ],
+    "expected_answer_any": [
+      "Ilúvatar",
+      "Iluvatar"
     ]
   },
   {
@@ -127,6 +161,11 @@
     },
     "expected_chunk_ids": [
       "552c291864869bd9c495dccce08f31d53a8f3a6ac55597b361d36ad390cf67d6"
+    ],
+    "expected_answer_any": [
+      "árvores",
+      "arvores",
+      "plantas"
     ]
   },
   {
@@ -140,6 +179,9 @@
     },
     "expected_chunk_ids": [
       "d071af7eed4bcfc392e10c86a4965fb440c129a8236833021162854bf50894c9"
+    ],
+    "expected_answer_any": [
+      "Morgoth"
     ]
   },
   {
@@ -153,6 +195,9 @@
     },
     "expected_chunk_ids": [
       "ae9c31f0c7135fe87c6a1bb589f921f70e19ca56941fa4a2cb24fab9981fc994"
+    ],
+    "expected_answer_any": [
+      "Melkor"
     ]
   },
   {
@@ -166,6 +211,10 @@
     },
     "expected_chunk_ids": [
       "7bde0d50c5973085c38eb0a8a250583817325c169ae0d88eb7c52d0bca3b13af"
+    ],
+    "expected_answer_any": [
+      "Oromë",
+      "Orome"
     ]
   },
   {
@@ -176,7 +225,10 @@
     "review_guidance": "Check that the answer corrects the false premise: Fëanor refused to give up the Silmarils.",
     "expected_source_revisions": {
       "Of the Flight of the Noldor": 418262
-    }
+    },
+    "expected_answer_any": [
+      "premissa"
+    ]
   },
   {
     "id": "false-melkor-ainur",
@@ -186,7 +238,10 @@
     "review_guidance": "Check that the answer corrects the false premise and identifies Ilúvatar as the creator of the Ainur.",
     "expected_source_revisions": {
       "Ainulindalë": 441315
-    }
+    },
+    "expected_answer_any": [
+      "premissa"
+    ]
   },
   {
     "id": "varda-shoe-color",

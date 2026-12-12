@@ -9,9 +9,9 @@ from guide.chunks import split_sources
 
 
 @pytest.fixture(autouse=True)
-def mock_semantic_retrieval(monkeypatch):
+def mock_hybrid_retrieval(monkeypatch):
     from guide.retrieval import retrieve_sources
-    monkeypatch.setattr(evaluate, "semantic_retrieve", retrieve_sources)
+    monkeypatch.setattr(evaluate, "hybrid_retrieve", retrieve_sources)
 
 
 def test_selected_case_reports_answer_for_manual_review(tmp_path, monkeypatch, capsys):
@@ -87,7 +87,7 @@ def test_evaluation_reports_retrieval_failure_and_prior_usage(tmp_path, monkeypa
     monkeypatch.setattr(evaluate, 'prepare_question_with_kimi', prepare)
     def fail(*args):
         raise ValueError('Retrieval failed')
-    monkeypatch.setattr(evaluate, 'semantic_retrieve', fail)
+    monkeypatch.setattr(evaluate, 'hybrid_retrieve', fail)
     assert evaluate.main() == 1
     result = json.loads(capsys.readouterr().out.splitlines()[0])
     assert result['failed_stage'] == 'retrieval'
@@ -152,7 +152,7 @@ def test_mismatched_corpus_is_rejected_before_calling_provider(monkeypatch):
         evaluate.main()
 
 
-def test_evaluation_uses_semantic_retriever_and_selected_case_file(tmp_path, monkeypatch, capsys):
+def test_evaluation_uses_hybrid_retriever_and_selected_case_file(tmp_path, monkeypatch, capsys):
     relevant = Source('Relevant', 1, 'Aule created the dwarves.')
     other = Source('Other', 2, 'A wizard carried a staff.')
     case = {'id': 'dwarves', 'question': 'Quem?', 'review_guidance': 'Review.', 'expected_source_revisions': {'Relevant': 1}, 'expected_chunk_ids': [split_sources([relevant])[0].id]}
@@ -165,7 +165,7 @@ def test_evaluation_uses_semantic_retriever_and_selected_case_file(tmp_path, mon
     def retrieve(question, sources):
         assert question == 'Who created the dwarves?'
         return [relevant]
-    monkeypatch.setattr(evaluate, 'semantic_retrieve', retrieve)
+    monkeypatch.setattr(evaluate, 'hybrid_retrieve', retrieve)
     def complete(key, question, context, on_usage):
         assert context[0]['title'] == 'Relevant'
         return {'status': 'answered', 'answer': 'Aule.', 'citations': [{'source': 0, 'excerpt': relevant.text, 'translation': 'Aulë criou os anões.'}]}
@@ -174,3 +174,23 @@ def test_evaluation_uses_semantic_retriever_and_selected_case_file(tmp_path, mon
     record = json.loads(capsys.readouterr().out.splitlines()[0])
     assert record['result']['citations'][0]['title'] == 'Relevant'
     assert record['retrieval_match'] is True
+
+
+def test_expected_answer_term_catches_missing_name_even_when_citation_is_valid(tmp_path, monkeypatch, capsys):
+    source = Source('Example', 1, 'Aule was a smith. He made the Seven Fathers of the Dwarves.')
+    case = {'id': 'creator', 'question': 'Who created the Dwarves?', 'review_guidance': 'Name Aule.',
+            'expected_source_revisions': {'Example': 1}, 'expected_answer_any': ['Aulë', 'Aule']}
+    path = tmp_path / 'cases.json'
+    path.write_text(json.dumps([case]))
+    monkeypatch.setattr(sys, 'argv', ['evaluate', '--corpus', 'unused', '--cases', str(path), '--case', 'creator', '--confirm-paid'])
+    monkeypatch.setenv('MOONSHOT_API_KEY', 'fake')
+    monkeypatch.setattr(evaluate, 'read_sources', lambda path: [source])
+    monkeypatch.setattr(evaluate, 'prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'Who made the Dwarves?'})
+    monkeypatch.setattr(evaluate, 'hybrid_retrieve', lambda question, sources: sources)
+    monkeypatch.setattr(evaluate, 'complete_with_kimi', lambda *args: {'status': 'answered', 'answer': 'Aule.', 'citations': [{'source': 0, 'excerpt': 'He made the Seven Fathers of the Dwarves.', 'translation': 'Ele criou os Sete Pais dos Anões.'}]})
+    assert evaluate.main() == 1
+    record = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert record['answer_match'] is False
+    monkeypatch.setattr(evaluate, 'complete_with_kimi', lambda *args: {'status': 'answered', 'answer': 'Aule.', 'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Aulë era ferreiro. Ele criou os Sete Pais dos Anões.'}]})
+    assert evaluate.main() == 0
+    assert json.loads(capsys.readouterr().out.splitlines()[0])['answer_match'] is True

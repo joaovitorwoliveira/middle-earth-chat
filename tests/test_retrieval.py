@@ -46,7 +46,7 @@ def test_evaluation_reports_english_search_when_translation_is_supplied(sources,
             'expected_chunk_ids': [chunks[0].id], 'expected_source_revisions': {'Example': 1}}
     result = next(evaluate([case], sources, lambda texts: [[1, 0] for _ in texts], 1))
     assert result['results']['english_lexical']['hit']
-    assert {'english_lexical', 'english_semantic', 'english_hybrid'} <= result['results'].keys()
+    assert {'english_lexical', 'english_semantic', 'english_hybrid', 'english_weighted_hybrid'} <= result['results'].keys()
 
 
 def test_english_hybrid_combines_complementary_rankings():
@@ -155,3 +155,23 @@ def test_semantic_retrieval_returns_most_relevant_passage():
         return [[1, 0] if index == 0 or 'Aule' in text else [0, 1] for index, text in enumerate(texts)]
     result = retrieve_semantic_sources('Who created the dwarves?', sources, embed, limit=1)
     assert result[0].title == 'Relevant'
+
+
+def test_hybrid_retrieval_can_recover_lexical_evidence_missed_by_embeddings():
+    from guide.retrieval import retrieve_hybrid_sources
+    sources = [Source('Sam', 1, 'Samwise Gamgee was Frodo\'s gardener in the Shire.'),
+               Source('Other', 1, 'A distant realm contained many gardens and beautiful gates.')]
+    def embed(texts):
+        return [[1, 0] if index == 0 or 'distant realm' in text else [0, 1] for index, text in enumerate(texts)]
+    result = retrieve_hybrid_sources('What was Samwise Gamgee occupation and the garden gate color?', sources, embed, limit=1)
+    assert result[0].title == 'Sam'
+
+
+def test_hybrid_passage_includes_context_across_chunk_boundary():
+    from guide.retrieval import retrieve_hybrid_sources
+    source = Source('Example', 1, 'a ' * 290 + 'Fëanor named Melkor ' + 'Morgoth, dark enemy of the world.')
+    def embed(texts):
+        return [[1, 0] for _ in texts]
+    passage = retrieve_hybrid_sources('Who did Fëanor name Morgoth?', [source], embed, limit=1)[0]
+    assert 'Fëanor named Melkor Morgoth' in passage.text
+    assert passage.text in source.text

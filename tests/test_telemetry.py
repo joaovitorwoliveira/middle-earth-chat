@@ -34,7 +34,7 @@ def configured(tmp_path, monkeypatch):
     for name, value in {'MOONSHOT_API_KEY': 'secret-key-marker', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
-    monkeypatch.setattr('guide.server.semantic_retrieve', lambda question, sources: sources)
+    monkeypatch.setattr('guide.server.hybrid_retrieve', lambda question, sources: sources)
     with TestClient(app) as client:
         yield client
 

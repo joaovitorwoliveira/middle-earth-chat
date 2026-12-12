@@ -1,0 +1,67 @@
+[
+  {
+    "id": "holdout-almaren",
+    "category": "heldout",
+    "question": "Qual foi a primeira morada dos Valar em Arda?",
+    "english_question": "What was the first dwelling of the Valar in Arda?",
+    "review_guidance": "Check the answer and evidence against the named source.",
+    "expected_chunk_ids": [
+      "ae9c31f0c7135fe87c6a1bb589f921f70e19ca56941fa4a2cb24fab9981fc994"
+    ],
+    "expected_source_revisions": {
+      "Of the Beginning of Days": 430141
+    }
+  },
+  {
+    "id": "holdout-lamps-light",
+    "category": "heldout",
+    "question": "Quem encheu as duas lâmpadas de luz?",
+    "english_question": "Who filled the two lamps with light?",
+    "review_guidance": "Check the answer and evidence against the named source.",
+    "expected_chunk_ids": [
+      "ae9c31f0c7135fe87c6a1bb589f921f70e19ca56941fa4a2cb24fab9981fc994"
+    ],
+    "expected_source_revisions": {
+      "Of the Beginning of Days": 430141
+    }
+  },
+  {
+    "id": "holdout-utumno",
+    "category": "heldout",
+    "question": "Que fortaleza Melkor construiu sob as montanhas do norte?",
+    "english_question": "What fortress did Melkor build beneath the northern mountains?",
+    "review_guidance": "Check the answer and evidence against the named source.",
+    "expected_chunk_ids": [
+      "ae9c31f0c7135fe87c6a1bb589f921f70e19ca56941fa4a2cb24fab9981fc994"
+    ],
+    "expected_source_revisions": {
+      "Of the Beginning of Days": 430141
+    }
+  },
+  {
+    "id": "holdout-tree-guardians",
+    "category": "heldout",
+    "question": "Quem protegeria as árvores segundo Manwë?",
+    "english_question": "Who would protect the trees according to Manwë?",
+    "review_guidance": "Check the answer and evidence against the named source.",
+    "expected_chunk_ids": [
+      "9da24c6eea733fb8314e8bbf7870fa50222975ae79faaacc1f3c7f28d941f0a9"
+    ],
+    "expected_source_revisions": {
+      "Of Aulë and Yavanna": 335391
+    }
+  },
+  {
+    "id": "holdout-ships",
+    "category": "heldout",
+    "question": "Por que Fëanor queria os navios dos Teleri?",
+    "english_question": "Why did Fëanor want the Teleri ships?",
+    "review_guidance": "Check the answer and evidence against the named source.",
+    "expected_chunk_ids": [
+      "2ee884c73cfd9b0893f8320ced86d63316da52af13f36928d21d822267b39734"
+    ],
+    "expected_source_revisions": {
+      "Of the Flight of the Noldor": 418262
+    }
+  }
+]

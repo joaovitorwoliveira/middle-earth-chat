@@ -10,6 +10,8 @@ from guide.core import Source
 
 ENGLISH_STOP_WORDS = frozenset('a an and are as at be by did do for from had has he her his in into is it its of on or that the their them there they this through to was were what where which who whom why with would'.split())
 ENGLISH_STEMMER = stemmer('english')
+LEXICAL_RANK_WEIGHT = 3
+CONTEXT_OVERLAP_CHARS = 160
 
 
 def terms(text):
@@ -38,6 +40,23 @@ def retrieve_semantic_sources(question, sources, embed, limit=10):
     by_id = {chunk.id: chunk for chunk in chunks}
     return [Source(by_id[chunk_id].title, by_id[chunk_id].revision, by_id[chunk_id].text)
             for chunk_id in semantic_search(question, chunks, embed)[:limit]]
+
+
+def retrieve_hybrid_sources(question, sources, embed, limit=10):
+    chunks = split_sources(sources)
+    by_id = {chunk.id: chunk for chunk in chunks}
+    lexical = english_lexical_search(question, chunks)
+    semantic = semantic_search(question, chunks, embed)
+    ranking = hybrid_search(lexical, semantic, lexical_weight=LEXICAL_RANK_WEIGHT)
+    originals = {(source.title, source.revision): source for source in sources}
+    selected = []
+    for chunk_id in ranking[:limit]:
+        chunk = by_id[chunk_id]
+        source = originals[(chunk.title, chunk.revision)]
+        start = max(0, chunk.start - CONTEXT_OVERLAP_CHARS)
+        end = min(len(source.text), chunk.end + CONTEXT_OVERLAP_CHARS)
+        selected.append(Source(chunk.title, chunk.revision, source.text[start:end]))
+    return selected
 
 
 def rank_lexical(question, chunks, tokenize):
@@ -85,9 +104,9 @@ def semantic_search(question, chunks, embed):
     return sorted(scores, key=lambda chunk_id: (-scores[chunk_id], chunk_id))
 
 
-def hybrid_search(lexical, semantic, constant=60):
+def hybrid_search(lexical, semantic, constant=60, lexical_weight=1):
     scores = {}
-    for ranking in (lexical, semantic):
+    for ranking, weight in ((lexical, lexical_weight), (semantic, 1)):
         for rank, chunk_id in enumerate(ranking, 1):
-            scores[chunk_id] = scores.get(chunk_id, 0) + 1 / (constant + rank)
+            scores[chunk_id] = scores.get(chunk_id, 0) + weight / (constant + rank)
     return sorted(scores, key=lambda chunk_id: (-scores[chunk_id], chunk_id))

@@ -46,7 +46,8 @@ def validate_response(payload, sources):
     if payload["status"] == "insufficient":
         answer = "Não encontrei nos trechos consultados informações suficientes para responder a toda a pergunta."
         if verified:
-            answer += " Os trechos abaixo são apresentados como informações relacionadas, não como prova de ausência."
+            answer += " Encontrei estes trechos relacionados: " + " ".join(citation["translation"].strip() for citation in verified)
+            answer += " Esses trechos não comprovam ausência de informação."
     return {"status": payload["status"], "answer": answer.strip(), "citations": verified}
 
 
