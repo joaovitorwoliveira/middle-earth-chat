@@ -13,7 +13,10 @@
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
     },
-    "english_question": "Who was the bearer of the One Ring in the Fellowship?"
+    "english_question": "Who was the bearer of the One Ring in the Fellowship?",
+    "expected_answer_any": [
+      "Frodo"
+    ]
   },
   {
     "id": "bilbo-offer",
@@ -322,7 +325,10 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "expected_answer_any": [
+      "premissa"
+    ]
   },
   {
     "id": "sam-garden-color",
@@ -332,6 +338,14 @@
     "expected_source_revisions": {
       "The Council of Elrond": 425352,
       "Fellowship of the Ring": 438343
-    }
+    },
+    "expected_chunk_ids": [
+      "874c66717073919a55875f08d08b60d66f398cbf078fe577e3800a0800e3b2eb"
+    ],
+    "expected_status": "insufficient",
+    "english_question": "What was Sam's occupation in the Shire, and what color was his garden gate?",
+    "expected_answer_any": [
+      "jardineir"
+    ]
   }
 ]

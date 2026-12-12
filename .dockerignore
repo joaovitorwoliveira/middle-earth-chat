@@ -6,4 +6,6 @@
 !guide/*.py
 !guide/index.html
 !guide/evaluation_cases.json
+!guide/silmarillion_evaluation_cases.json
 !guide/screening_cases.json
+!guide/retrieval_holdout_cases.json

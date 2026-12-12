@@ -9,7 +9,7 @@ from guide.chunks import split_sources
 from guide.corpus import read_sources
 from guide.pipeline import run_question
 from guide.provider import complete_with_kimi, prepare_question_with_kimi
-from guide.server import semantic_retrieve
+from guide.server import hybrid_retrieve
 
 
 CASES_PATH = Path(__file__).resolve().parent / "evaluation_cases.json"
@@ -88,10 +88,10 @@ def main():
             if stage == 'screening':
                 stages[stage] = value
             elif stage == 'retrieval':
-                stages[stage] = [chunk.id for source in value for chunk in chunks
-                                 if (chunk.title, chunk.revision, chunk.text) == (source.title, source.revision, source.text)]
+                stages[stage] = list(dict.fromkeys(chunk.id for source in value for chunk in chunks
+                                 if chunk.title == source.title and chunk.revision == source.revision and chunk.text in source.text))
         try:
-            result = run_question(question, sources, prepare, complete, observe, retrieve=semantic_retrieve)
+            result = run_question(question, sources, prepare, complete, observe, retrieve=hybrid_retrieve)
             costs = [estimated_cost(item['usage']) for item in usage]
             cost = sum(costs, Decimal(0)) if costs and all(value is not None for value in costs) else None
             totals.append(cost)
@@ -101,8 +101,10 @@ def main():
             retrieval_match = bool(set(stages['retrieval']) & set(expected_ids)) if expected_ids is not None and 'retrieval' in stages else None
             expected_status = case.get('expected_status')
             status_match = result['status'] == expected_status if expected_status is not None else None
-            checks.extend(value for value in (citation_match, status_match) if value is not None)
-            print(json.dumps({"case_id": case_id, "question": question, "source_revisions": source_revisions, "review_guidance": case["review_guidance"], "stages": stages, "result": result, "cited_chunk_ids": cited_ids, "expected_chunk_ids": expected_ids, "retrieval_match": retrieval_match, "citation_match": citation_match, "expected_status": expected_status, "status_match": status_match, "usage": usage, "estimated_usd": str(cost) if cost is not None else None, "manual_review_required": True}, ensure_ascii=False), flush=True)
+            answer_terms = case.get('expected_answer_any')
+            answer_match = any(term.casefold() in result['answer'].casefold() for term in answer_terms) if answer_terms is not None else None
+            checks.extend(value for value in (citation_match, status_match, answer_match) if value is not None)
+            print(json.dumps({"case_id": case_id, "question": question, "source_revisions": source_revisions, "review_guidance": case["review_guidance"], "stages": stages, "result": result, "cited_chunk_ids": cited_ids, "expected_chunk_ids": expected_ids, "retrieval_match": retrieval_match, "citation_match": citation_match, "expected_status": expected_status, "status_match": status_match, "expected_answer_any": answer_terms, "answer_match": answer_match, "usage": usage, "estimated_usd": str(cost) if cost is not None else None, "manual_review_required": True}, ensure_ascii=False), flush=True)
         except (ValueError, KeyError, IndexError, OSError, TypeError) as error:
             print(json.dumps({"case_id": case_id, "question": question, "failed_stage": current_stage[0], "error_type": type(error).__name__, "stages": stages, "usage": usage}, ensure_ascii=False), flush=True)
             return 1

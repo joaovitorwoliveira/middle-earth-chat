@@ -51,6 +51,7 @@
         if (!response.ok) { add(result, 'p', data.error || 'Não foi possível consultar o guia.'); return; }
         add(result, 'h2', 'Resposta');
         add(result, 'p', data.answer);
+        if (data.status === 'insufficient' && data.citations.length) add(result, 'h3', 'Trechos relacionados');
         for (const citation of data.citations) {
           add(result, 'h3', 'Fonte');
           const link = add(result, 'a', citation.title); link.href = citation.url; link.target = '_blank'; link.rel = 'noopener noreferrer';

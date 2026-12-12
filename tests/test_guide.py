@@ -11,7 +11,7 @@ from guide.corpus import import_sources, read_sources
 from guide.evaluate import estimated_cost
 from guide.evaluate_screening import evaluate as evaluate_screening
 from guide.provider import complete_with_kimi, prepare_question_with_kimi
-from guide.server import app, semantic_retrieve as real_semantic_retrieve
+from guide.server import app, hybrid_retrieve as real_hybrid_retrieve
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def sources():
 @pytest.fixture
 def client(monkeypatch):
     from guide.retrieval import retrieve_sources
-    monkeypatch.setattr('guide.server.semantic_retrieve', retrieve_sources)
+    monkeypatch.setattr('guide.server.hybrid_retrieve', retrieve_sources)
     with TestClient(app) as client:
         yield client
 
@@ -61,8 +61,9 @@ def test_unsupported_and_ambiguous_questions_can_return_no_citations(sources, st
 def test_partially_supported_answer_keeps_its_uncertainty(sources):
     payload = {'status': 'insufficient', 'answer': 'Frodo levou o anel; a cor não é informada.', 'citations': [{'source': 0, 'excerpt': 'Frodo carried the ring.', 'translation': 'Frodo levou o anel.'}]}
     result = answer_question('Quem levou o anel e qual sua cor?', sources, lambda q, c: payload)
-    assert 'cor não é informada' in result['answer']
-    assert len(result['citations']) == 1
+    assert 'não comprovam ausência de informação' in result['answer']
+    assert 'trechos consultados' in result['answer']
+    assert result['citations'][0]['translation'] == 'Frodo levou o anel.'
 
 
 def test_answer_without_evidence_is_rejected(sources):
@@ -239,7 +240,7 @@ def test_empty_retrieval_returns_insufficient_without_answer_call(client, tmp_pa
         monkeypatch.setenv(name, value)
     monkeypatch.setattr('guide.server.read_sources', lambda path: [Source('Example', 123, 'Frodo carried the ring.')])
     monkeypatch.setattr('guide.server.prepare_question_with_kimi', lambda *args: {'decision': 'allow', 'question': 'Unrelated zebras'})
-    monkeypatch.setattr('guide.server.semantic_retrieve', lambda question, sources: [])
+    monkeypatch.setattr('guide.server.hybrid_retrieve', lambda question, sources: [])
     monkeypatch.setattr('guide.server.complete_with_kimi', lambda *args: pytest.fail('Answer must not run'))
     result = client.post('/api/ask', json={'question': 'Zebras?'}).json()
     assert result['status'] == 'insufficient'
@@ -284,9 +285,9 @@ def test_screening_stops_retrieval_and_answer(client, tmp_path, monkeypatch, dec
     assert result['citations'] == []
 
 
-def test_live_request_uses_semantic_retrieval(client, tmp_path, monkeypatch):
+def test_live_request_uses_hybrid_retrieval(client, tmp_path, monkeypatch):
     import guide.server as server
-    monkeypatch.setattr(server, 'semantic_retrieve', real_semantic_retrieve)
+    monkeypatch.setattr(server, 'hybrid_retrieve', real_hybrid_retrieve)
     monkeypatch.setenv('GUIDE_EMBEDDING_CACHE', str(tmp_path / 'embeddings.db'))
     for name, value in {'MOONSHOT_API_KEY': 'test-key', 'GUIDE_BUDGET_PATH': str(tmp_path / 'budget.db'), 'GUIDE_CORPUS_PATH': str(tmp_path / 'corpus.db'), 'GUIDE_REQUEST_LIMIT': '2'}.items():
         monkeypatch.setenv(name, value)
@@ -333,7 +334,9 @@ def test_false_premise_marker_must_be_boolean_and_cannot_replace_citations():
 def test_insufficient_evidence_does_not_add_a_contradiction_warning():
     source = Source('Example', 1, 'Ilúvatar created the Ainur.')
     payload = {'status': 'insufficient', 'answer': 'As fontes não informam.', 'false_premise': True, 'citations': []}
-    assert answer_question('Qual era a cor?', [source], lambda q, c: payload)['answer'] == 'As fontes não informam.'
+    result = answer_question('Qual era a cor?', [source], lambda q, c: payload)
+    assert 'premissa' not in result['answer']
+    assert 'trechos consultados' in result['answer']
 
 
 def test_answer_with_correct_premise_has_no_contradiction_warning():
@@ -341,3 +344,23 @@ def test_answer_with_correct_premise_has_no_contradiction_warning():
     payload = {'status': 'answered', 'answer': 'At Cuiviénen.', 'false_premise': False,
                'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Os Elfos despertaram em Cuiviénen.'}]}
     assert answer_question('Onde os Elfos despertaram?', [source], lambda q, c: payload)['answer'] == 'Os Elfos despertaram em Cuiviénen.'
+
+
+def test_insufficient_response_without_citations_does_not_repeat_generated_claim():
+    source = Source('Example', 1, 'The stars shone brightly.')
+    payload = {'status': 'insufficient', 'answer': 'An unsupported claim about all sources.', 'citations': []}
+    result = answer_question('Que cor?', [source], lambda q, c: payload)
+    assert result['answer'] == 'Não encontrei nos trechos consultados informações suficientes para responder a toda a pergunta.'
+    assert result['citations'] == []
+
+
+def test_partial_response_displays_verified_evidence_without_broad_absence_claim():
+    source = Source('Example', 1, 'Sam was a gardener in the Shire.')
+    payload = {'status': 'insufficient', 'answer': 'A cor não aparece em fonte alguma.',
+               'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Sam era jardineiro no Condado.'}]}
+    result = answer_question('Qual era a ocupação de Sam e a cor do portão?', [source], lambda q, c: payload)
+    assert 'trechos consultados' in result['answer']
+    assert 'não comprovam ausência de informação' in result['answer']
+    assert 'fonte alguma' not in result['answer']
+    assert 'Sam era jardineiro no Condado.' in result['answer']
+    assert result['citations'][0]['translation'] == 'Sam era jardineiro no Condado.'
