@@ -178,6 +178,15 @@ For repeated retrieval experiments, add `--embedding-cache /path/to/passage-embe
 
 The demo uses the local multilingual MiniLM embedding model via FastEmbed. On first use it downloads the model if absent, and builds passage embeddings in SQLite. Later searches reuse those vectors and embed each question locally. The first request with a new corpus may take longer; the hybrid search can rank passages even when none are relevant, so the answer model must still judge whether evidence is sufficient.
 
-### LangChain flow experiment
+## How a question runs
 
-`guide.langchain_experiment.build_chain` composes the existing screening, retrieval and answer functions using [`RunnableLambda`](https://reference.langchain.com/python/langchain-core/runnables/base/RunnableLambda) and [`RunnableBranch`](https://reference.langchain.com/python/langchain-core/runnables/branch/RunnableBranch). This is a separate experiment, not the demo flow. To compare it with the existing evaluator, add `--langchain` to the paid evaluation command. It uses the same corpus, local model, Kimi provider and answer validation. It does not run the demo HTTP endpoint, request-budget counter, or the existing OpenTelemetry spans. The experiment duplicates branching behavior and can drift; parity tests cover the common outcomes. LangChain tracing integrations may transmit inputs if explicitly enabled in your environment; review that configuration before using private text.
+The HTTP service and the paid answer evaluator call the same LangChain Core pipeline in `guide.pipeline.run_question`. The evaluator no longer needs the experimental `--langchain` switch. Remove it from existing commands.
+
+1. `RunnableLambda` runs screening. Kimi classifies the input and translates allowed questions into English.
+2. `RunnableBranch` sends allowed questions to `GuideRetriever`. Other decisions return a refusal or a request for clarification.
+3. `GuideRetriever` implements [BaseRetriever](https://reference.langchain.com/python/langchain-core/retrievers/BaseRetriever). The existing hybrid ranking selects passages. Each LangChain document carries the text, title, and revision needed for citations. An empty selection ends the request.
+4. `answer_question` sends the original question and selected passages to Kimi. The guide checks each excerpt against its source and builds the displayed answer from verified excerpts and their translations.
+
+Both model calls use [ChatPromptTemplate](https://reference.langchain.com/python/langchain-core/prompts/chat/ChatPromptTemplate) and a [BaseChatModel](https://reference.langchain.com/python/langchain-core/language_models/chat_models/BaseChatModel) adapter in `guide.provider`. The adapter keeps the existing HTTP request, model, and token limits. The evaluation callback reads the provider's token usage before the output parser checks the JSON. The parser rejects incomplete JSON. The guide still validates screening decisions and evidence separately.
+
+The server reserves one budget slot before each provider call. The evaluator runs outside this budget. Both entry points preserve the OpenTelemetry stages described under [Local traces](#local-traces). The pipeline and model calls disable automatic LangSmith tracing to keep questions and source text out of hosted traces.
