@@ -1,3 +1,6 @@
+from collections.abc import Sequence
+
+from guide.api.schemas import ConversationTurn
 from guide.budget import Budget
 from guide.config import Settings
 from guide.rag.answer import complete_with_kimi
@@ -11,7 +14,7 @@ class LimitReached(Exception):
     pass
 
 
-def answer_demo_question(question: str, settings: Settings):
+def answer_demo_question(question: str, settings: Settings, *, history: Sequence[ConversationTurn] = ()):
     sources = read_sources(settings.corpus_path)
     budget = Budget(settings.budget_path, settings.request_limit)
 
@@ -21,6 +24,8 @@ def answer_demo_question(question: str, settings: Settings):
 
     def prepare(text):
         reserve()
+        if history:
+            return prepare_question_with_kimi(settings.api_key, text, history=[turn.model_dump() for turn in history])
         return prepare_question_with_kimi(settings.api_key, text)
 
     def complete(text, context):

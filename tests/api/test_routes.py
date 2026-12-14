@@ -175,6 +175,58 @@ def test_http_flow_reserves_calls_and_verifies_provider_output(client, tmp_path,
     assert calls[1]['sources'][0]['text'] == 'Frodo carried the ring.'
 
 
+def test_follow_up_uses_history_to_search_and_cites_fresh_evidence(client, monkeypatch):
+    import io
+
+    from guide.llm import kimi
+
+    source = Source('The Council of Elrond', 1, 'Arathorn was the father of Aragorn.')
+    turn = {'question': 'Quem era Aragorn?', 'answer': 'Aragorn era um dúnadan.'}
+    monkeypatch.setattr(service, 'read_sources', lambda path: [source])
+
+    def retrieve(question, sources):
+        assert question == 'Who was Aragorn’s father?'
+        return sources
+
+    monkeypatch.setattr(service, 'hybrid_retrieve', retrieve)
+    calls = []
+
+    def send(request, timeout):
+        messages = json.loads(request.data)['messages']
+        payload = json.loads(messages[-1]['content'])
+        calls.append(payload)
+        if len(calls) == 1:
+            assert payload == {'question': 'E quem era o pai dele?', 'history': [turn]}
+            result = {'decision': 'allow', 'question': 'Who was Aragorn’s father?',
+                      'resolved_question': 'Quem era o pai de Aragorn?'}
+        else:
+            assert payload == {'question': 'Quem era o pai de Aragorn?', 'sources': [
+                {'source': 0, 'title': source.title, 'text': source.text}
+            ]}
+            result = {'status': 'answered', 'answer': 'Arathorn.', 'citations': [
+                {'source': 0, 'excerpt': source.text, 'translation': 'Arathorn era o pai de Aragorn.'}
+            ]}
+        return io.BytesIO(json.dumps({'choices': [{'message': {'content': json.dumps(result)}}]}).encode())
+
+    monkeypatch.setattr(kimi, 'urlopen', send)
+    response = client.post('/api/ask', json={'question': 'E quem era o pai dele?', 'history': [turn]})
+    assert response.status_code == 200
+    assert response.json()['answer'] == 'Arathorn era o pai de Aragorn.'
+    assert response.json()['citations'][0]['excerpt'] == source.text
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize('history', [
+    [{'question': 'Quem?', 'answer': 'Frodo.'}] * 3,
+    [{'question': 'Quem?', 'answer': 'x' * 1201}],
+    [{'question': 'Quem?'}],
+])
+def test_invalid_history_is_rejected_before_consulting_sources(client, monkeypatch, history):
+    monkeypatch.setattr(service, 'read_sources', lambda *args: pytest.fail('Corpus must not be read'))
+    response = client.post('/api/ask', json={'question': 'E depois?', 'history': history})
+    assert response.status_code == 400
+
+
 @pytest.mark.parametrize('limit', ['0', '-1', '1.5', 'invalid'])
 def test_invalid_budget_limit_disables_the_demo(client, monkeypatch, limit):
     monkeypatch.setenv('GUIDE_REQUEST_LIMIT', limit)
