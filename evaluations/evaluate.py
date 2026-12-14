@@ -68,14 +68,18 @@ def answer_report(case, result, sources, chunks, stages, usage, cost):
     }
 
 
-def evaluate_case(case, sources, chunks, api_key):
+def evaluate_case(case, sources, chunks, api_key, *, history=(), history_truncated=False):
     question = case["question"]
     usage = []
     stages = {}
     current_stage = 'screening'
 
     def prepare(q):
-        return prepare_question_with_kimi(api_key, q, lambda value: usage.append({'stage': 'screening', 'usage': value}))
+        def record(value):
+            usage.append({'stage': 'screening', 'usage': value})
+        if history:
+            return prepare_question_with_kimi(api_key, q, record, history=history)
+        return prepare_question_with_kimi(api_key, q, record)
 
     def complete(q, context):
         return complete_with_kimi(api_key, q, context, lambda value: usage.append({'stage': 'answer', 'usage': value}))
@@ -93,9 +97,12 @@ def evaluate_case(case, sources, chunks, api_key):
             stages[stage] = list(dict.fromkeys(ids))
 
     try:
-        result = run_question(question, sources, prepare, complete, observe, retrieve=hybrid_retrieve)
+        result = run_question(question, sources, prepare, complete, observe, retrieve=hybrid_retrieve,
+                              history_truncated=history_truncated)
         costs = [estimated_cost(item['usage']) for item in usage]
         cost = sum(costs, Decimal(0)) if costs and all(value is not None for value in costs) else None
+        if stages.get('screening', {}).get('history_expired'):
+            cost = Decimal(0)
         return answer_report(case, result, sources, chunks, stages, usage, cost), cost
     except (ValueError, KeyError, IndexError, OSError, TypeError) as error:
         return {

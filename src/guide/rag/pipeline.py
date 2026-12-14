@@ -3,16 +3,19 @@ from langsmith import tracing_context
 
 from guide.observability.telemetry import stage
 from guide.rag.answer import answer_question
-from guide.rag.screening import stop_response
+from guide.rag.screening import expired_question, stop_response
 from guide.retrieval.hybrid import retrieve_sources
 from guide.retrieval.retriever import GuideRetriever
 from guide.sources import Source
 
 
-def run_question(question, sources, prepare, complete, observe=lambda stage, value: None, retrieve=retrieve_sources):
+def run_question(question, sources, prepare, complete, observe=lambda stage, value: None, retrieve=retrieve_sources,
+                 *, history_truncated=False):
     def screen(text):
         with stage('guide.screening') as span:
-            prepared = prepare(text)
+            prepared = expired_question(text) if history_truncated else None
+            if prepared is None:
+                prepared = prepare(text)
             span.set_attribute('guide.decision', prepared['decision'])
         observe('screening', prepared)
         return prepared

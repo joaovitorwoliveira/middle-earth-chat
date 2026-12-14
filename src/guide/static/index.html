@@ -42,9 +42,11 @@
     const reset = document.querySelector('#reset');
     const input = document.querySelector('#question');
     const history = [];
+    let historyTruncated = false;
     const add = (parent, tag, text) => { const item = document.createElement(tag); item.textContent = text; parent.append(item); return item; };
     reset.addEventListener('click', () => {
       history.length = 0;
+      historyTruncated = false;
       result.replaceChildren();
       result.hidden = true;
       reset.hidden = true;
@@ -61,14 +63,17 @@
       button.disabled = true;
       reset.disabled = true;
       try {
-        const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, history }) });
+        const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, history, history_truncated: historyTruncated }) });
         const data = await response.json();
         result.replaceChildren();
         if (!response.ok) { add(result, 'p', data.error || 'Não foi possível consultar o guia.'); return; }
         if (data.status === 'answered') {
           const answer = Array.from(data.answer).slice(0, 1200).join('');
           history.push({ question, answer });
-          if (history.length > 2) history.shift();
+          if (history.length > 2) {
+            history.shift();
+            historyTruncated = true;
+          }
           reset.hidden = false;
         }
         if (input.value.trim() === question) input.value = '';

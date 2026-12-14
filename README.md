@@ -154,6 +154,16 @@ python -m evaluations.evaluate --corpus /path/to/corpus.db --case frodo-bearer -
 
 Repeat `--case` to select more case IDs from `evaluations/cases/evaluation_cases.json`. The command reports a failure for a mismatched expected citation or status, or an error in the flow. The labelled cases are incomplete and the checks do not prove correctness. These examples do not establish overall answer quality or prevent hallucinations. Unlike the demo, the evaluation uses explicit case selection and confirmation instead of its persistent request counter.
 
+## Evaluate conversations
+
+Run the versioned conversations in `evaluations/cases/conversation_cases.json` against the expanded corpus. The evaluator uses the same screening, retrieval, and citation checks as the application. Each conversation starts with an empty history and carries forward the latest two answered exchanges. A turn marked `reset` clears those exchanges.
+
+```sh
+python -m evaluations.evaluate_conversations --corpus /path/to/corpus.db --case pronoun-and-reset --confirm-paid
+```
+
+Repeat `--case` to select multiple conversations. Omit it to run the entire file. A turn can make one paid screening request and one paid answer request. If the first exchange has left the history window, the guide can clarify an explicit follow-up to that exchange locally. The report includes the history used, resolved questions, retrieved and cited chunks, checks, elapsed time, and token-based cost estimates. Review whether the resolved question preserves the reader's intent and whether the citations support the answer. CI runs simulated tests for the evaluator.
+
 ## Sources
 
 The sources include editorial text of the Tolkien Gateway pages [The Council of Elrond](https://tolkiengateway.net/wiki/The_Council_of_Elrond) and [Fellowship of the Ring](https://tolkiengateway.net/wiki/Fellowship_of_the_Ring). Additional imported pages can include Silmarillion chapters. Tolkien Gateway content is available under [CC BY-SA 4.0](https://tolkiengateway.net/wiki/Tolkien_Gateway:Copyrights), unless otherwise noted. The application links to the revision recorded during import.

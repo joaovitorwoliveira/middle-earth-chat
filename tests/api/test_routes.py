@@ -227,6 +227,45 @@ def test_invalid_history_is_rejected_before_consulting_sources(client, monkeypat
     assert response.status_code == 400
 
 
+def test_ambiguous_follow_up_asks_the_reader_to_name_the_referent(client, monkeypatch):
+    from guide.rag import screening
+
+    monkeypatch.setattr(service, 'read_sources', lambda path: [])
+    monkeypatch.setattr(screening, 'request_kimi', lambda *args: {'decision': 'unclear', 'question': None})
+    monkeypatch.setattr(service, 'hybrid_retrieve', lambda *args: pytest.fail('Retrieval must not run'))
+    response = client.post('/api/ask', json={
+        'question': 'E onde ele nasceu?',
+        'history': [{'question': 'Quem capturou Gollum?', 'answer': 'Aragorn capturou Gollum.'}],
+    })
+    assert response.status_code == 200
+    assert response.json()['status'] == 'clarify'
+    assert 'personagem' in response.json()['answer']
+    assert response.json()['citations'] == []
+
+
+@pytest.mark.parametrize('history_truncated', [False, True])
+def test_return_to_first_question_checks_if_first_turn_is_still_available(client, monkeypatch, history_truncated):
+    monkeypatch.setattr(service, 'read_sources', lambda path: [])
+    screening_calls = []
+
+    def screen(key, question, **kwargs):
+        screening_calls.append(question)
+        return {'decision': 'unclear', 'question': None}
+
+    monkeypatch.setattr(service, 'prepare_question_with_kimi', screen)
+    question = 'Voltando à primeira pergunta, de onde ele vinha mesmo?'
+    response = client.post('/api/ask', json={
+        'question': question, 'history_truncated': history_truncated,
+        'history': [{'question': 'De onde vinha Gimli?', 'answer': 'Da Montanha Solitária.'},
+                    {'question': 'Quem criou os anões?', 'answer': 'Aulë.'}],
+    })
+    assert response.status_code == 200
+    assert response.json()['status'] == 'clarify'
+    assert screening_calls == ([] if history_truncated else [question])
+    if history_truncated:
+        assert 'personagem' in response.json()['answer']
+
+
 @pytest.mark.parametrize('limit', ['0', '-1', '1.5', 'invalid'])
 def test_invalid_budget_limit_disables_the_demo(client, monkeypatch, limit):
     monkeypatch.setenv('GUIDE_REQUEST_LIMIT', limit)
