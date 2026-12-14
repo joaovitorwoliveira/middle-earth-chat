@@ -1,2 +1,0 @@
--r requirements-search.txt
-fastembed==0.8.1

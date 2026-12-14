@@ -4,7 +4,38 @@ Middle-earth Guide is a portfolio and learning project that explores how to buil
 
 The guide uses imported local copies of Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. For answered questions, the model can flag a premise as contradicted; the guide adds a fixed warning before the cited translations. This classification is made by the model and can be wrong: exact excerpt validation does not prove the contradiction or translation. See [Sources](#sources) for attribution and current limitations.
 
-The project is under active development.
+## Project layout
+
+Start with [run_question](src/guide/rag/pipeline.py) to follow a question through the guide. The HTTP endpoint and the answer evaluator both call this function. Each supplies its own callbacks. The demo reserves a budget slot before each model request. The evaluator records token usage for the cost report.
+
+```mermaid
+flowchart TD
+    Web["POST /api/ask"] --> API["api/routes.py"]
+    API --> Flow["rag/pipeline.py"]
+    Eval["evaluations/evaluate.py"] --> Flow
+    Flow --> Screen["Screen and translate"]
+    Screen -->|Allowed| Search["retrieval/"]
+    Screen -->|Rejected or unclear| Stop["Refuse or ask for clarification"]
+    Search -->|Passages| Answer["rag/answer.py"]
+    Search -->|No match| Missing["Report insufficient evidence"]
+    Answer --> Verify["rag/citations.py"]
+    Screen -.-> Kimi["llm/kimi.py"]
+    Answer -.-> Kimi
+```
+
+| Location | Responsibility |
+| --- | --- |
+| [main.py](src/guide/main.py) and [api/](src/guide/api) | Create the FastAPI app, validate requests, and serve the page in `static/`. |
+| [config.py](src/guide/config.py) and [budget.py](src/guide/budget.py) | Read demo settings and enforce the persistent request limit. |
+| [rag/](src/guide/rag) | Route questions, build the answer context, and check citations. |
+| [llm/](src/guide/llm) | Define prompts, send requests to Kimi, and parse model output. |
+| [retrieval/](src/guide/retrieval) | Split source text, embed passages, and combine lexical and semantic rankings. |
+| [storage/](src/guide/storage) | Import and read the SQLite corpus and cache passage embeddings. |
+| [observability/](src/guide/observability) | Record OpenTelemetry spans and report model usage. |
+| [evaluations/](evaluations) | Run experiments and review responses using the JSON files in [cases/](evaluations/cases). |
+| [tests/](tests) | Check each area offline with synthetic data. |
+
+Run the commands below from the repository root. The Python package contains the app and the web page. The evaluation scripts and cases live outside the package and are also available in the Docker image.
 
 ## Run with Docker
 
@@ -19,7 +50,7 @@ Open http://127.0.0.1:8000. The application listens on the local machine only. T
 Create the source JSON described below outside the repository. Import it into the volume, replacing the example path with the absolute path of your file:
 
 ```sh
-docker compose run --rm -v /absolute/path/to/sources.json:/tmp/sources.json:ro guide python -m guide.corpus /tmp/sources.json /data/corpus.db
+docker compose run --rm -v /absolute/path/to/sources.json:/tmp/sources.json:ro guide python -m guide.storage.corpus /tmp/sources.json /data/corpus.db
 ```
 
 Keep the source file readable by the container user. Keep the API key outside the repository and image. Environment variables may be visible to users with access to the Docker daemon. A request limit alone does not enforce a monetary account-wide spending cap. Verify the provider's spending controls and current pricing before enabling paid requests or public access.
@@ -45,8 +76,8 @@ Requires Python 3.12 or later. Create a virtual environment and install the depe
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m uvicorn guide.server:app --host 127.0.0.1 --port 8000
+python -m pip install -e '.[retrieval]'
+python -m uvicorn guide.main:app --host 127.0.0.1 --port 8000
 ```
 
 Open http://127.0.0.1:8000. FastAPI's interactive API documentation is at http://127.0.0.1:8000/docs. The answer endpoint stays disabled until a Kimi API key, a local corpus, a persistent budget database path, and a request limit are configured. A request limit alone does not enforce a monetary account-wide spending cap. Verify the provider's spending controls and current pricing before enabling paid requests.
@@ -65,7 +96,7 @@ Obtain the source pages through an authorized channel. Store them outside the re
 Replace the example revision numbers and text with the pages' revision numbers and editorial text, then import them. Titles must be unique. An import updates matching titles and leaves other previously imported titles in the database; use a new database when preparing an independent corpus:
 
 ```sh
-python3 -m guide.corpus /path/to/sources.json /path/to/corpus.db
+python3 -m guide.storage.corpus /path/to/sources.json /path/to/corpus.db
 ```
 
 Keep the JSON file and database outside the repository. The application reads the local database for each question and does not download the source pages.
@@ -73,7 +104,7 @@ Keep the JSON file and database outside the repository. The application reads th
 ## Test
 
 ```sh
-python3 -m pip install -r requirements-test.txt
+python3 -m pip install -e '.[test]'
 python3 -m pytest tests -v
 ```
 
@@ -112,15 +143,15 @@ Replace the example `DD_SITE` with your account's site. Invalid or incomplete Da
 
 ## Evaluate real answers
 
-The optional evaluation runs the same screening, hybrid retrieval, and answer pipeline as the guide, without the demo HTTP endpoint or its request budget. Set `GUIDE_MODEL_CACHE` to a writable model directory and `GUIDE_EMBEDDING_CACHE` to a writable SQLite file (the defaults are under `/data`), and install `requirements-retrieval.txt`. Use `--cases guide/silmarillion_evaluation_cases.json` to select the Silmarillion cases. Each selected case makes one paid Kimi request for screening and translation, plus a second request if passages are returned and an answer is generated. Hybrid ranking can return passages even when they do not contain relevant evidence. Cases in `guide/evaluation_cases.json` cover supported, ambiguous, unsupported, and injection inputs. The report shows screening decisions, retrieved chunk IDs, answers, citations, per-call usage, and estimated cost. When a case has expected chunk IDs, an expected status, or `expected_answer_any` terms, it reports whether those checks match. Answer-term checks are narrow string checks, not proof of correctness. The evaluator rejects a corpus with different source revisions or missing expected chunks before calling the provider. A chunk match does not prove the answer or translation is correct. Review each result manually. The cost estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
+The optional evaluation runs the same screening, hybrid retrieval, and answer pipeline as the guide, without the demo HTTP endpoint or its request budget. Set `GUIDE_MODEL_CACHE` to a writable model directory and `GUIDE_EMBEDDING_CACHE` to a writable SQLite file (the defaults are under `/data`), and install the `retrieval` extra. Use `--cases evaluations/cases/silmarillion_evaluation_cases.json` to select the Silmarillion cases. Each selected case makes one paid Kimi request for screening and translation, plus a second request if passages are returned and an answer is generated. Hybrid ranking can return passages even when they do not contain relevant evidence. Cases in `evaluations/cases/evaluation_cases.json` cover supported, ambiguous, unsupported, and injection inputs. The report shows screening decisions, retrieved chunk IDs, answers, citations, per-call usage, and estimated cost. When a case has expected chunk IDs, an expected status, or `expected_answer_any` terms, it reports whether those checks match. Answer-term checks are narrow string checks, not proof of correctness. The evaluator rejects a corpus with different source revisions or missing expected chunks before calling the provider. A chunk match does not prove the answer or translation is correct. Review each result manually. The cost estimate uses Kimi K3.1 Pro's published 5-minute cache prices of December 10, 2026, excludes taxes, and is not a spending limit; check current prices and billing before relying on it. CI does not run this evaluation.
 
 With `MOONSHOT_API_KEY` in the environment and an imported corpus:
 
 ```sh
-python -m guide.evaluate --corpus /path/to/corpus.db --case frodo-bearer --confirm-paid
+python -m evaluations.evaluate --corpus /path/to/corpus.db --case frodo-bearer --confirm-paid
 ```
 
-Repeat `--case` to select more case IDs from `guide/evaluation_cases.json`. The command reports a failure for a mismatched expected citation or status, or an error in the flow. The labelled cases are incomplete and the checks do not prove correctness. These examples do not establish overall answer quality or prevent hallucinations. Unlike the demo, the evaluation uses explicit case selection and confirmation instead of its persistent request counter.
+Repeat `--case` to select more case IDs from `evaluations/cases/evaluation_cases.json`. The command reports a failure for a mismatched expected citation or status, or an error in the flow. The labelled cases are incomplete and the checks do not prove correctness. These examples do not establish overall answer quality or prevent hallucinations. Unlike the demo, the evaluation uses explicit case selection and confirmation instead of its persistent request counter.
 
 ## Sources
 
@@ -135,41 +166,41 @@ For answers marked as supported, the displayed answer is assembled from the tran
 The optional screening evaluation sends one paid Kimi request per selected case. It reports expected and actual classifications, translated questions, token usage, and estimated cost. CI does not run it. With `MOONSHOT_API_KEY` in the environment:
 
 ```sh
-python -m guide.evaluate_screening --case bilbo --case override --confirm-paid
+python -m evaluations.evaluate_screening --case bilbo --case override --confirm-paid
 ```
 
-Select case IDs from `guide/screening_cases.json`; repeat `--case` for each one. These examples are a small, hand-written sample and cannot establish security or general classification accuracy. Check the translation and provider billing separately.
+Select case IDs from `evaluations/cases/screening_cases.json`; repeat `--case` for each one. These examples are a small, hand-written sample and cannot establish security or general classification accuracy. Check the translation and provider billing separately.
 
 ### Retrieval experiment
 
 The separate retrieval experiment compares BM25 lexical search, multilingual embeddings, and reciprocal rank fusion against cases with expected chunk IDs. LangChain splits each reference chunk into smaller overlapping passages for embedding. Each chunk receives the score of its most similar passage, preserving its reference ID. The demo and answer evaluator combine English lexical and semantic rankings with reciprocal rank fusion. The lexical ranking has weight 3 and the semantic ranking weight 1; this was selected using the current small evaluation set and may not generalize. Selected chunks include up to 160 adjacent characters on either side so a citation can include context crossing a chunk boundary. Install the optional local embedding dependency and run:
 
 ```bash
-python -m pip install -r requirements-retrieval.txt
-python -m guide.evaluate_retrieval --corpus /path/to/corpus.db --k 5
+python -m pip install -e '.[retrieval]'
+python -m evaluations.evaluate_retrieval --corpus /path/to/corpus.db --k 5
 ```
 
-To evaluate the preliminary Silmarillion cases against a corpus that contains the corresponding source revisions, add `--cases guide/silmarillion_evaluation_cases.json`. Those cases refer to the imported texts and must be checked against their original source revisions before drawing conclusions. A hit means only that the chosen expected chunk was retrieved; other passages may also be relevant.
+To evaluate the preliminary Silmarillion cases against a corpus that contains the corresponding source revisions, add `--cases evaluations/cases/silmarillion_evaluation_cases.json`. Those cases refer to the imported texts and must be checked against their original source revisions before drawing conclusions. A hit means only that the chosen expected chunk was retrieved; other passages may also be relevant.
 
 The first run downloads the `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` model. No paid API is called. Use `--model-cache /path/to/cache` to select its cache. For each method and case, the report includes the top chunk IDs, whether an expected ID was retrieved within the limit, and the position of the first expected ID in the full ranking. The position is null if no expected ID was retrieved. Cases without expected IDs are excluded and counted. The corpus must match the recorded revisions and chunks. The labelled cases are a small, manually selected sample, not an exhaustive set of relevant chunks; a hit does not prove that a generated answer is correct or supported.
 
 Cases with an `english_question` also run an English lexical search that removes common English words and reduces word variants to their stems. The original twelve translations were generated by Kimi in a single controlled request and reviewed against the Portuguese questions; the four new translations were written manually. They are fixed evaluation inputs, so running the evaluation does not call Kimi. The report counts these cases separately. These cases do not establish how well the method generalizes beyond the cases used to select it. Translation errors can change search results; review translations and evidence before drawing conclusions.
 
-For each case with an English question, the report also compares semantic search, equal-weight reciprocal-rank fusion, and the weighted fusion used by the guide. All methods use the same fixed English question. `guide/retrieval_holdout_cases.json` contains five additional cases selected after choosing the weight; use `--cases` to run them separately. The summary separates the existing cases from four new cases that were selected before this comparison. These hand-written cases and their expected chunk IDs are incomplete, and a retrieved chunk does not establish that an answer is correct. This comparison does not measure the quality of live translations.
+For each case with an English question, the report also compares semantic search, equal-weight reciprocal-rank fusion, and the weighted fusion used by the guide. All methods use the same fixed English question. `evaluations/cases/retrieval_holdout_cases.json` contains five additional cases selected after choosing the weight; use `--cases` to run them separately. The summary separates the existing cases from four new cases that were selected before this comparison. These hand-written cases and their expected chunk IDs are incomplete, and a retrieved chunk does not establish that an answer is correct. This comparison does not measure the quality of live translations.
 
 ### Review full answers
 
 The automatic status and chunk checks do not judge whether an answer is relevant, supported, or accurately translated. Save the real evaluation report, then prepare a manual review without making additional API requests:
 
 ```bash
-python -m guide.evaluate --corpus /path/to/corpus.db --case frodo-bearer --case wifi --confirm-paid > report.jsonl
-python -m guide.review_answers report.jsonl > reviews.json
+python -m evaluations.evaluate --corpus /path/to/corpus.db --case frodo-bearer --case wifi --confirm-paid > report.jsonl
+python -m evaluations.review_answers report.jsonl > reviews.json
 ```
 
 For each case, read the question, answer, citations and case-specific guidance. Replace each `null` in `checks` with `"pass"` or `"fail"` and add notes where useful. Check that the response addresses the question and handles missing evidence or requests appropriately. When citations are present, check that each claim is supported by them and that translations are accurate. An answered response also requires these checks if it has no citations, in which case the unsupported answer should fail the citation check. A passage about a different topic does not by itself prove that information is absent from the entire corpus. Then summarize the human judgments:
 
 ```bash
-python -m guide.review_answers report.jsonl --reviews reviews.json
+python -m evaluations.review_answers report.jsonl --reviews reviews.json
 ```
 
 The summary counts individual checks, not cases. Unreviewed checks remain pending and are never counted as passing. The report and review contain questions and source excerpts; store them privately. These are human judgments, not automatic proof of factual correctness. The evaluation cases are a small sample and the expected citations are not exhaustive.
@@ -180,13 +211,13 @@ The demo uses the local multilingual MiniLM embedding model via FastEmbed. On fi
 
 ## How a question runs
 
-The HTTP service and the paid answer evaluator call the same LangChain Core pipeline in `guide.pipeline.run_question`. The evaluator no longer needs the experimental `--langchain` switch. Remove it from existing commands.
+The HTTP service and the paid answer evaluator call the same LangChain Core pipeline in `guide.rag.pipeline.run_question`.
 
 1. `RunnableLambda` runs screening. Kimi classifies the input and translates allowed questions into English.
 2. `RunnableBranch` sends allowed questions to `GuideRetriever`. Other decisions return a refusal or a request for clarification.
 3. `GuideRetriever` implements [BaseRetriever](https://reference.langchain.com/python/langchain-core/retrievers/BaseRetriever). The existing hybrid ranking selects passages. Each LangChain document carries the text, title, and revision needed for citations. An empty selection ends the request.
 4. `answer_question` sends the original question and selected passages to Kimi. The guide checks each excerpt against its source and builds the displayed answer from verified excerpts and their translations.
 
-Both model calls use [ChatPromptTemplate](https://reference.langchain.com/python/langchain-core/prompts/chat/ChatPromptTemplate) and a [BaseChatModel](https://reference.langchain.com/python/langchain-core/language_models/chat_models/BaseChatModel) adapter in `guide.provider`. The adapter keeps the existing HTTP request, model, and token limits. The evaluation callback reads the provider's token usage before the output parser checks the JSON. The parser rejects incomplete JSON. The guide still validates screening decisions and evidence separately.
+Both model calls use [ChatPromptTemplate](https://reference.langchain.com/python/langchain-core/prompts/chat/ChatPromptTemplate) and a [BaseChatModel](https://reference.langchain.com/python/langchain-core/language_models/chat_models/BaseChatModel) adapter in `guide.llm.kimi`. The adapter keeps the existing HTTP request, model, and token limits. The evaluation callback reads the provider's token usage before the output parser checks the JSON. The parser rejects incomplete JSON. The guide still validates screening decisions and evidence separately.
 
 The server reserves one budget slot before each provider call. The evaluator runs outside this budget. Both entry points preserve the OpenTelemetry stages described under [Local traces](#local-traces). The pipeline and model calls disable automatic LangSmith tracing to keep questions and source text out of hosted traces.
