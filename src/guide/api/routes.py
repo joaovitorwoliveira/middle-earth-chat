@@ -1,9 +1,12 @@
+import asyncio
+import json
 import sqlite3
+from http.client import HTTPException
 from pathlib import Path
-from urllib.error import URLError
+from threading import Event
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -21,17 +24,49 @@ def index():
     return FileResponse(STATIC_DIR / "index.html", headers={"X-Content-Type-Options": "nosniff"})
 
 
-def generate_answer(question):
-    settings = load_settings()
-    if settings is None:
-        return JSONResponse(status_code=503, content={"error": "A demo ainda não está configurada para gerar respostas."})
+def generate_answer(question, settings, emit=None):
     try:
-        return answer_demo_question(question.question, settings, history=question.history,
-                                    history_truncated=question.history_truncated)
+        result = answer_demo_question(question.question, settings, history=question.history,
+                                      history_truncated=question.history_truncated, emit=emit)
+        return 200, result
     except LimitReached:
-        return JSONResponse(status_code=429, content={"error": "O limite de uso da demo foi atingido."})
-    except (ValueError, KeyError, IndexError, TypeError, OSError, URLError, sqlite3.Error):
-        return JSONResponse(status_code=503, content={"error": "Não foi possível gerar uma resposta verificável agora."})
+        return 429, {"error": "O limite de uso da demo foi atingido."}
+    except (ValueError, KeyError, IndexError, TypeError, OSError, HTTPException, sqlite3.Error):
+        return 503, {"error": "Não foi possível gerar uma resposta verificável agora."}
+
+
+async def answer_events(question, settings):
+    loop = asyncio.get_running_loop()
+    events = asyncio.Queue()
+    closed = Event()
+
+    def emit(kind, data):
+        if closed.is_set():
+            raise ConnectionAbortedError()
+        loop.call_soon_threadsafe(events.put_nowait, (kind, data))
+
+    worker = asyncio.create_task(run_in_threadpool(generate_answer, question, settings, emit))
+    worker.add_done_callback(lambda task: events.put_nowait(None))
+    try:
+        while True:
+            try:
+                event = await asyncio.wait_for(events.get(), timeout=10)
+            except TimeoutError:
+                yield ": keep-alive\n\n"
+                continue
+            if event is None:
+                status, data = worker.result()
+                kind = 'final' if status == 200 else 'error'
+            else:
+                kind, data = event
+            payload = json.dumps({"type": kind, "data": data}, ensure_ascii=False)
+            yield f"data: {payload}\n\n"
+            if event is None:
+                return
+    finally:
+        closed.set()
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
 
 
 @router.post("/api/ask", openapi_extra={"requestBody": {"required": True, "content": {"application/json": {"schema": Question.model_json_schema()}}}})
@@ -47,4 +82,12 @@ async def ask(request: Request):
         question = Question.model_validate_json(bytes(body))
     except (ValueError, ValidationError):
         return JSONResponse(status_code=400, content={"error": "Envie uma pergunta de até 500 caracteres e, se houver histórico, até duas trocas anteriores."})
-    return await run_in_threadpool(generate_answer, question)
+    settings = load_settings()
+    if settings is None:
+        return JSONResponse(status_code=503, content={"error": "A demo ainda não está configurada para gerar respostas."})
+    accepted = request.headers.get("accept", "").lower().split(",")
+    if any(item.strip() == "text/event-stream" for item in accepted):
+        return StreamingResponse(answer_events(question, settings), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"})
+    status, result = await run_in_threadpool(generate_answer, question, settings)
+    return JSONResponse(result, status_code=status)

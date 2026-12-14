@@ -1,3 +1,7 @@
+import json
+import re
+
+
 def validate_response(payload, sources):
     if not isinstance(payload, dict) or payload.get("status") not in {"answered", "clarify", "insufficient"}:
         raise ValueError("Invalid response status")
@@ -34,3 +38,25 @@ def validate_response(payload, sources):
             answer += " Encontrei estes trechos relacionados: " + " ".join(citation["translation"].strip() for citation in verified)
             answer += " Esses trechos não comprovam ausência de informação."
     return {"status": payload["status"], "answer": answer.strip(), "citations": verified}
+
+
+def citation_previews(sources, publish):
+    position = 0
+
+    def on_content(text):
+        nonlocal position
+        for match in re.finditer(r'}', text[position:]):
+            prefix = text[:position + match.end()]
+            try:
+                payload = json.loads(prefix + ']}')
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(payload, dict) or payload.get('status') != 'answered':
+                continue
+            if 'false_premise' not in payload or 'answer' not in payload or not payload.get('citations'):
+                continue
+            verified = validate_response(payload, sources)
+            publish(verified['answer'])
+        position = len(text)
+
+    return on_content

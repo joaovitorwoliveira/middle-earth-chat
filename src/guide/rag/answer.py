@@ -11,5 +11,9 @@ def answer_question(question, sources, complete):
     return validate_response(result, sources)
 
 
-def complete_with_kimi(api_key, question, context, on_usage=None):
-    return request_kimi(api_key, SYSTEM_PROMPT, {'question': question, 'sources': context}, 1200, on_usage)
+def complete_with_kimi(api_key, question, context, on_usage=None, *, on_content=None):
+    data = {'question': question, 'sources': context}
+    if on_content is None:
+        return request_kimi(api_key, SYSTEM_PROMPT, data, 1200, on_usage)
+    prompt = SYSTEM_PROMPT + " Emit fields in this order: status, answer, false_premise, citations."
+    return request_kimi(api_key, prompt, data, 1200, on_usage, on_content=on_content)
