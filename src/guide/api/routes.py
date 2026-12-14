@@ -13,12 +13,12 @@ from guide.config import load_settings
 
 
 router = APIRouter()
-STATIC_INDEX = Path(__file__).resolve().parents[1] / "static" / "index.html"
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
 
 @router.get("/", include_in_schema=False)
 def index():
-    return FileResponse(STATIC_INDEX, headers={"X-Content-Type-Options": "nosniff"})
+    return FileResponse(STATIC_DIR / "index.html", headers={"X-Content-Type-Options": "nosniff"})
 
 
 def generate_answer(question):

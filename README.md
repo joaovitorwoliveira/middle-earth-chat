@@ -4,6 +4,10 @@ Middle-earth Guide is a portfolio and learning project that explores how to buil
 
 The guide uses imported local copies of Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. For answered questions, the model can flag a premise as contradicted; the guide adds a fixed warning before the cited translations. This classification is made by the model and can be wrong: exact excerpt validation does not prove the contradiction or translation. See [Sources](#sources) for attribution and current limitations.
 
+![Desktop chat inside an illustrated profile of Tolkien](docs/chat.webp)
+
+Press Enter to send a question or Shift+Enter for a new line. Expand **Fonte** to compare the original passage with its translation. The conversation stays visible in the tab. Only the last two answered exchanges provide context for follow-up questions. Choose **Nova conversa** to clear both the thread and its context.
+
 ## Project layout
 
 Start with [run_question](src/guide/rag/pipeline.py) to follow a question through the guide. The HTTP endpoint and the answer evaluator both call this function. Each supplies its own callbacks. The demo reserves a budget slot before each model request. The evaluator records token usage for the cost report.

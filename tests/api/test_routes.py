@@ -27,6 +27,19 @@ def test_page_is_available(client):
     assert 'Guia da Terra-média' in response.text
 
 
+@pytest.mark.parametrize('filename, media_types', [
+    ('guide.css', {'text/css'}),
+    ('chat.js', {'text/javascript', 'application/javascript'}),
+    ('imagination.webp', {'image/webp'}),
+    ('imagination-mobile.webp', {'image/webp'}),
+])
+def test_chat_assets_are_available(client, filename, media_types):
+    response = client.get(f'/static/{filename}')
+    assert response.status_code == 200
+    assert response.headers['content-type'].split(';', 1)[0] in media_types
+    assert response.content
+
+
 def test_api_requires_explicit_budget_configuration(client, monkeypatch):
     for name in ('MOONSHOT_API_KEY', 'GUIDE_BUDGET_PATH', 'GUIDE_CORPUS_PATH', 'GUIDE_REQUEST_LIMIT'):
         monkeypatch.delenv(name, raising=False)

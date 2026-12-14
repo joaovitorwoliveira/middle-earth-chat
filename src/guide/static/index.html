@@ -2,95 +2,46 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#051f19">
   <title>Guia da Terra-média</title>
-  <style>
-    :root { color-scheme: light; font-family: Georgia, serif; color: #28291f; background: #f5f1e7; }
-    body { max-width: 720px; margin: 0 auto; padding: 48px 24px; line-height: 1.6; }
-    h1 { line-height: 1.15; font-size: clamp(2rem, 6vw, 3.4rem); margin-bottom: 12px; }
-    .label { color: #566047; font: 700 0.8rem sans-serif; text-transform: uppercase; letter-spacing: .12em; }
-    .intro { color: #57594d; max-width: 58ch; }
-    form, article { margin-top: 32px; padding: 24px; background: #fffdf7; border: 1px solid #ded8c8; border-radius: 8px; }
-    label { display: block; font-weight: bold; margin-bottom: 8px; }
-    textarea { box-sizing: border-box; width: 100%; min-height: 110px; padding: 12px; font: 1rem sans-serif; border: 1px solid #a9ad9f; border-radius: 4px; resize: vertical; }
-    button { margin-top: 12px; background: #40583e; color: white; border: 0; border-radius: 4px; padding: 12px 18px; font-weight: bold; cursor: pointer; }
-    #reset { color: #2d5e4a; background: transparent; text-decoration: underline; }
-    button:disabled { opacity: .6; cursor: wait; }
-    blockquote { margin: 16px 0; padding-left: 16px; border-left: 3px solid #aab59a; }
-    a { color: #2d5e4a; overflow-wrap: anywhere; }
-    .muted { color: #66685e; font-size: .9rem; }
-    [hidden] { display: none; }
-  </style>
+  <link rel="stylesheet" href="/static/guide.css">
+  <script src="/static/chat.js" defer></script>
 </head>
 <body>
-  <p class="label">Um guia com fontes</p>
-  <h1>Guia da Terra-média</h1>
-  <p class="intro">Pergunte sobre O Silmarillion, o Conselho de Elrond e a Sociedade do Anel. As respostas usam páginas do Tolkien Gateway.</p>
-  <form id="form">
-    <label for="question">Qual é a tua pergunta?</label>
-    <textarea id="question" maxlength="500" required placeholder="Quem ficou encarregado de levar o Um Anel?"></textarea>
-    <button id="submit" type="submit">Consultar o guia</button>
-    <button id="reset" type="button" hidden>Nova conversa</button>
-    <p class="muted">Podes fazer perguntas de continuação. O guia usa até duas trocas anteriores desta página.</p>
-  </form>
-  <article id="result" hidden aria-live="polite"></article>
-  <p class="muted">Textos editoriais do Tolkien Gateway, licenciados sob <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Consulte os links para as revisões usadas.</p>
-  <script>
-    const form = document.querySelector('#form');
-    const result = document.querySelector('#result');
-    const button = document.querySelector('#submit');
-    const reset = document.querySelector('#reset');
-    const input = document.querySelector('#question');
-    const history = [];
-    let historyTruncated = false;
-    const add = (parent, tag, text) => { const item = document.createElement(tag); item.textContent = text; parent.append(item); return item; };
-    reset.addEventListener('click', () => {
-      history.length = 0;
-      historyTruncated = false;
-      result.replaceChildren();
-      result.hidden = true;
-      reset.hidden = true;
-      form.reset();
-      input.focus();
-    });
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (button.disabled) return;
-      const question = input.value.trim();
-      result.hidden = false;
-      result.replaceChildren();
-      add(result, 'p', 'Consultando as fontes...');
-      button.disabled = true;
-      reset.disabled = true;
-      try {
-        const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, history, history_truncated: historyTruncated }) });
-        const data = await response.json();
-        result.replaceChildren();
-        if (!response.ok) { add(result, 'p', data.error || 'Não foi possível consultar o guia.'); return; }
-        if (data.status === 'answered') {
-          const answer = Array.from(data.answer).slice(0, 1200).join('');
-          history.push({ question, answer });
-          if (history.length > 2) {
-            history.shift();
-            historyTruncated = true;
-          }
-          reset.hidden = false;
-        }
-        if (input.value.trim() === question) input.value = '';
-        add(result, 'h2', 'Resposta');
-        add(result, 'p', data.answer);
-        if (data.status === 'insufficient' && data.citations.length) add(result, 'h3', 'Trechos relacionados');
-        for (const citation of data.citations) {
-          add(result, 'h3', 'Fonte');
-          const link = add(result, 'a', citation.title); link.href = citation.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-          add(result, 'p', 'Trecho original');
-          add(result, 'blockquote', citation.excerpt);
-          add(result, 'p', 'Tradução');
-          add(result, 'blockquote', citation.translation);
-        }
-      } catch { result.replaceChildren(); add(result, 'p', 'Não foi possível consultar o guia agora.'); }
-      finally { button.disabled = false; reset.disabled = false; }
-    });
-  </script>
+  <main>
+    <header>
+      <div class="ornament" aria-hidden="true">✧</div>
+      <h1>Guia da Terra-média</h1>
+      <button id="reset" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+        Nova conversa
+      </button>
+    </header>
+    <section id="thread" role="log" tabindex="0" aria-label="Conversa com o Guia" hidden></section>
+    <form>
+      <textarea aria-label="Pergunta" id="question" rows="1" maxlength="500" required placeholder="Pergunte ao Guia…"></textarea>
+      <button id="submit" type="submit" aria-label="Enviar pergunta">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+      </button>
+    </form>
+    <footer>
+      <button id="about" type="button" aria-haspopup="dialog" aria-label="Fontes e memória" title="Fontes e memória">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+        <span>Fontes e memória</span>
+      </button>
+    </footer>
+  </main>
+  <dialog aria-labelledby="about-title">
+    <button id="close" type="button" aria-label="Fechar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+    </button>
+    <h2 id="about-title">Fontes e memória</h2>
+    <p>O Guia consulta textos editoriais do Tolkien Gateway, disponíveis sob a licença
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.
+      Abra uma fonte na resposta para ler o trecho original, a tradução e a versão consultada.</p>
+    <p>O Guia usa até duas trocas respondidas desta aba para entender a próxima pergunta.
+      Selecione <strong>Nova conversa</strong> para limpar o histórico e recomeçar.</p>
+  </dialog>
 </body>
 </html>
