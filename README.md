@@ -11,9 +11,10 @@ Start with [run_question](src/guide/rag/pipeline.py) to follow a question throug
 ```mermaid
 flowchart TD
     Web["POST /api/ask"] --> API["api/routes.py"]
-    API --> Flow["rag/pipeline.py"]
+    API --> Demo["api/service.py"]
+    Demo --> Flow["rag/pipeline.py"]
     Eval["evaluations/evaluate.py"] --> Flow
-    Flow --> Screen["Screen and translate"]
+    Flow --> Screen["rag/screening.py"]
     Screen -->|Allowed| Search["retrieval/"]
     Screen -->|Rejected or unclear| Stop["Refuse or ask for clarification"]
     Search -->|Passages| Answer["rag/answer.py"]
@@ -25,7 +26,7 @@ flowchart TD
 
 | Location | Responsibility |
 | --- | --- |
-| [main.py](src/guide/main.py) and [api/](src/guide/api) | Create the FastAPI app, validate requests, and serve the page in `static/`. |
+| [main.py](src/guide/main.py) and [api/](src/guide/api) | Create the FastAPI app, validate requests, and serve the page in `static/`. The [demo service](src/guide/api/service.py) connects the pipeline to the budget. |
 | [config.py](src/guide/config.py) and [budget.py](src/guide/budget.py) | Read demo settings and enforce the persistent request limit. |
 | [rag/](src/guide/rag) | Route questions, build the answer context, and check citations. |
 | [llm/](src/guide/llm) | Define prompts, send requests to Kimi, and parse model output. |

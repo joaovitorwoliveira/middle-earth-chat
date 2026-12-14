@@ -9,7 +9,6 @@ from langsmith import tracing_context
 from pydantic import Field, SecretStr
 
 from guide.llm.parsers import KimiObject
-from guide.llm.prompts import SCREENING_PROMPT, SYSTEM_PROMPT
 from guide.observability.usage import RecordUsage
 
 
@@ -51,21 +50,3 @@ def request_kimi(api_key, instructions, data, limit, on_usage):
     chain = prompt | model | KimiObject()
     with tracing_context(enabled=False):
         return chain.invoke({'payload': json.dumps(data, ensure_ascii=False)})
-
-
-def prepare_question_with_kimi(api_key, question, on_usage=None):
-    result = request_kimi(api_key, SCREENING_PROMPT, {'question': question}, 600, on_usage)
-    if result.get('decision') not in {'allow', 'off_topic', 'injection', 'unclear'}:
-        raise ValueError('Invalid screening decision')
-    decision, translated = result['decision'], result.get('question')
-    if decision == 'allow':
-        if not isinstance(translated, str) or not 1 <= len(translated.strip()) <= 2000:
-            raise ValueError('Invalid translated question')
-        return {'decision': decision, 'question': translated.strip()}
-    if translated is not None:
-        raise ValueError('Unexpected translation for rejected input')
-    return {'decision': decision, 'question': None}
-
-
-def complete_with_kimi(api_key, question, context, on_usage=None):
-    return request_kimi(api_key, SYSTEM_PROMPT, {'question': question, 'sources': context}, 1200, on_usage)

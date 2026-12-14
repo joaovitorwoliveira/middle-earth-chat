@@ -7,21 +7,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from guide.budget import Budget
-from guide.config import load_settings
-from guide.rag.pipeline import run_question
-from guide.retrieval.embeddings import hybrid_retrieve
-from guide.storage.corpus import read_sources
 from guide.api.schemas import Question
-from guide.llm.kimi import complete_with_kimi, prepare_question_with_kimi
+from guide.api.service import LimitReached, answer_demo_question
+from guide.config import load_settings
 
 
 router = APIRouter()
 STATIC_INDEX = Path(__file__).resolve().parents[1] / "static" / "index.html"
-
-
-class LimitReached(Exception):
-    pass
 
 
 @router.get("/", include_in_schema=False)
@@ -31,25 +23,10 @@ def index():
 
 def generate_answer(question):
     settings = load_settings()
-    if not settings.ready:
+    if settings is None:
         return JSONResponse(status_code=503, content={"error": "A demo ainda não está configurada para gerar respostas."})
     try:
-        references = read_sources(settings.corpus_path)
-        budget = Budget(settings.budget_path, settings.request_limit)
-
-        def reserve():
-            if not budget.reserve():
-                raise LimitReached()
-
-        def prepare(q):
-            reserve()
-            return prepare_question_with_kimi(settings.api_key, q)
-
-        def complete(q, context):
-            reserve()
-            return complete_with_kimi(settings.api_key, q, context)
-
-        return run_question(question, references, prepare, complete, retrieve=hybrid_retrieve)
+        return answer_demo_question(question, settings)
     except LimitReached:
         return JSONResponse(status_code=429, content={"error": "O limite de uso da demo foi atingido."})
     except (ValueError, KeyError, IndexError, TypeError, OSError, URLError, sqlite3.Error):

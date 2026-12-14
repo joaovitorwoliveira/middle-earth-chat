@@ -5,7 +5,8 @@ import pytest
 
 from evaluations.cost import estimated_cost
 from guide.llm import kimi
-from guide.llm.kimi import complete_with_kimi, prepare_question_with_kimi
+from guide.rag.answer import complete_with_kimi
+from guide.rag.screening import prepare_question_with_kimi
 from guide.llm.prompts import SCREENING_PROMPT, SYSTEM_PROMPT
 
 
@@ -67,8 +68,8 @@ def test_kimi_requests_preserve_the_original_contract_and_usage(monkeypatch):
                                       'usage': {'total_tokens': len(requests)}}).encode())
 
     monkeypatch.setattr(kimi, 'urlopen', send)
-    kimi.prepare_question_with_kimi('fake-key', question, usage.append)
-    kimi.complete_with_kimi('fake-key', question, context, usage.append)
+    prepare_question_with_kimi('fake-key', question, usage.append)
+    complete_with_kimi('fake-key', question, context, usage.append)
     assert usage == [{'total_tokens': 1}, {'total_tokens': 2}]
     assert len(requests) == 2
     for payload, prompt, limit, data in [
@@ -89,7 +90,7 @@ def test_invalid_output_still_records_usage_once(monkeypatch, content):
     response = {'choices': [{'message': {'content': content}}], 'usage': {'total_tokens': 10}}
     monkeypatch.setattr(kimi, 'urlopen', lambda *args, **kwargs: io.BytesIO(json.dumps(response).encode()))
     with pytest.raises(ValueError):
-        kimi.complete_with_kimi('test-key', 'Quem?', [], recorded.append)
+        complete_with_kimi('test-key', 'Quem?', [], recorded.append)
     assert recorded == [response['usage']]
 
 

@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from evaluations import CASES_DIR
 from evaluations.cost import estimated_cost
-from guide.llm.kimi import prepare_question_with_kimi
+from guide.rag.screening import prepare_question_with_kimi
 
 
 CASES_PATH = CASES_DIR / 'screening_cases.json'
