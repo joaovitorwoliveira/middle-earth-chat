@@ -26,7 +26,8 @@ def generate_answer(question):
     if settings is None:
         return JSONResponse(status_code=503, content={"error": "A demo ainda não está configurada para gerar respostas."})
     try:
-        return answer_demo_question(question.question, settings, history=question.history)
+        return answer_demo_question(question.question, settings, history=question.history,
+                                    history_truncated=question.history_truncated)
     except LimitReached:
         return JSONResponse(status_code=429, content={"error": "O limite de uso da demo foi atingido."})
     except (ValueError, KeyError, IndexError, TypeError, OSError, URLError, sqlite3.Error):

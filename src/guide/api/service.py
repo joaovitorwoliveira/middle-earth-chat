@@ -14,7 +14,8 @@ class LimitReached(Exception):
     pass
 
 
-def answer_demo_question(question: str, settings: Settings, *, history: Sequence[ConversationTurn] = ()):
+def answer_demo_question(question: str, settings: Settings, *, history: Sequence[ConversationTurn] = (),
+                         history_truncated: bool = False):
     sources = read_sources(settings.corpus_path)
     budget = Budget(settings.budget_path, settings.request_limit)
 
@@ -32,4 +33,5 @@ def answer_demo_question(question: str, settings: Settings, *, history: Sequence
         reserve()
         return complete_with_kimi(settings.api_key, text, context)
 
-    return run_question(question, sources, prepare, complete, retrieve=hybrid_retrieve)
+    return run_question(question, sources, prepare, complete, retrieve=hybrid_retrieve,
+                        history_truncated=history_truncated)
