@@ -25,14 +25,15 @@ def run_question(question, sources, prepare, complete, observe=lambda stage, val
             selected = [Source(text=document.page_content, **document.metadata) for document in documents]
             span.set_attribute('guide.chunks.count', len(selected))
         observe('retrieval', selected)
-        return selected
+        return selected, prepared.get('resolved_question', question)
 
-    def generate(selected):
+    def generate(retrieved):
+        selected, resolved_question = retrieved
         if not selected:
             return {'status': 'insufficient', 'answer': 'Não encontrei trechos relevantes nas fontes disponíveis.', 'citations': []}
         observe('answer_started', None)
         with stage('guide.answer'):
-            return answer_question(question, selected, complete)
+            return answer_question(resolved_question, selected, complete)
 
     with stage('guide.question') as span, tracing_context(enabled=False):
         route = RunnableBranch(

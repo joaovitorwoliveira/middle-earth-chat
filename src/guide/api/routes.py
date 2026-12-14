@@ -26,7 +26,7 @@ def generate_answer(question):
     if settings is None:
         return JSONResponse(status_code=503, content={"error": "A demo ainda não está configurada para gerar respostas."})
     try:
-        return answer_demo_question(question, settings)
+        return answer_demo_question(question.question, settings, history=question.history)
     except LimitReached:
         return JSONResponse(status_code=429, content={"error": "O limite de uso da demo foi atingido."})
     except (ValueError, KeyError, IndexError, TypeError, OSError, URLError, sqlite3.Error):
@@ -41,9 +41,9 @@ async def ask(request: Request):
         body = bytearray()
         async for chunk in request.stream():
             body.extend(chunk)
-            if len(body) > 4096:
+            if len(body) > 32768:
                 raise ValueError("Request too large")
-        question = Question.model_validate_json(bytes(body)).question
+        question = Question.model_validate_json(bytes(body))
     except (ValueError, ValidationError):
-        return JSONResponse(status_code=400, content={"error": "Escreva uma pergunta de até 500 caracteres."})
+        return JSONResponse(status_code=400, content={"error": "Envie uma pergunta de até 500 caracteres e, se houver histórico, até duas trocas anteriores."})
     return await run_in_threadpool(generate_answer, question)

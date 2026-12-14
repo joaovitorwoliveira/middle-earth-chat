@@ -14,6 +14,7 @@
     label { display: block; font-weight: bold; margin-bottom: 8px; }
     textarea { box-sizing: border-box; width: 100%; min-height: 110px; padding: 12px; font: 1rem sans-serif; border: 1px solid #a9ad9f; border-radius: 4px; resize: vertical; }
     button { margin-top: 12px; background: #40583e; color: white; border: 0; border-radius: 4px; padding: 12px 18px; font-weight: bold; cursor: pointer; }
+    #reset { color: #2d5e4a; background: transparent; text-decoration: underline; }
     button:disabled { opacity: .6; cursor: wait; }
     blockquote { margin: 16px 0; padding-left: 16px; border-left: 3px solid #aab59a; }
     a { color: #2d5e4a; overflow-wrap: anywhere; }
@@ -29,7 +30,8 @@
     <label for="question">Qual é a tua pergunta?</label>
     <textarea id="question" maxlength="500" required placeholder="Quem ficou encarregado de levar o Um Anel?"></textarea>
     <button id="submit" type="submit">Consultar o guia</button>
-    <p class="muted">O guia pode informar quando não encontra evidência suficiente.</p>
+    <button id="reset" type="button" hidden>Nova conversa</button>
+    <p class="muted">Podes fazer perguntas de continuação. O guia usa até duas trocas anteriores desta página.</p>
   </form>
   <article id="result" hidden aria-live="polite"></article>
   <p class="muted">Textos editoriais do Tolkien Gateway, licenciados sob <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Consulte os links para as revisões usadas.</p>
@@ -37,18 +39,39 @@
     const form = document.querySelector('#form');
     const result = document.querySelector('#result');
     const button = document.querySelector('#submit');
+    const reset = document.querySelector('#reset');
+    const input = document.querySelector('#question');
+    const history = [];
     const add = (parent, tag, text) => { const item = document.createElement(tag); item.textContent = text; parent.append(item); return item; };
+    reset.addEventListener('click', () => {
+      history.length = 0;
+      result.replaceChildren();
+      result.hidden = true;
+      reset.hidden = true;
+      form.reset();
+      input.focus();
+    });
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (button.disabled) return;
+      const question = input.value.trim();
       result.hidden = false;
       result.replaceChildren();
       add(result, 'p', 'Consultando as fontes...');
       button.disabled = true;
+      reset.disabled = true;
       try {
-        const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: document.querySelector('#question').value }) });
+        const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, history }) });
         const data = await response.json();
         result.replaceChildren();
         if (!response.ok) { add(result, 'p', data.error || 'Não foi possível consultar o guia.'); return; }
+        if (data.status === 'answered') {
+          const answer = Array.from(data.answer).slice(0, 1200).join('');
+          history.push({ question, answer });
+          if (history.length > 2) history.shift();
+          reset.hidden = false;
+        }
+        if (input.value.trim() === question) input.value = '';
         add(result, 'h2', 'Resposta');
         add(result, 'p', data.answer);
         if (data.status === 'insufficient' && data.citations.length) add(result, 'h3', 'Trechos relacionados');
@@ -61,7 +84,7 @@
           add(result, 'blockquote', citation.translation);
         }
       } catch { result.replaceChildren(); add(result, 'p', 'Não foi possível consultar o guia agora.'); }
-      finally { button.disabled = false; }
+      finally { button.disabled = false; reset.disabled = false; }
     });
   </script>
 </body>
