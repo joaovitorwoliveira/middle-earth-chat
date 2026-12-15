@@ -2,35 +2,22 @@ import json
 import re
 
 
-QUALIFIERS = set("não nunca jamais nem nenhum nenhuma ninguém nada sem talvez se poderia teria quase supostamente".split())
+def reviewed_answer(citations, review):
+    segments = [citation["translation"].strip() for citation in citations]
+    pairs = []
+    for index, citation in enumerate(citations):
+        reply = citation.get("reply")
+        if isinstance(reply, str) and reply.strip() and reply.strip() != segments[index]:
+            pairs.append({"id": index, "source": citation["excerpt"], "claim": reply.strip()})
+    if pairs and review is not None:
+        supported = review(pairs)
+        for pair in pairs:
+            if pair["id"] in supported:
+                segments[pair["id"]] = pair["claim"]
+    return " ".join(segments)
 
 
-def citation_reply(citation):
-    translation = citation["translation"].strip()
-    reply = citation.get("reply")
-    if not isinstance(reply, str) or not reply.strip():
-        return translation
-    text = translation.casefold()
-    if QUALIFIERS.intersection(re.findall(r"\w+", text)):
-        return translation
-    candidate = reply.strip().casefold()
-    candidate = re.sub(r"^e ", "", candidate)
-    candidate = re.sub(r"^foi ([\w’-]+) quem ", r"\1 ", candidate)
-    variants = {
-        text,
-        re.sub(r"\b(?:havia conseguido|conseguiu) (\w+)ar\b", r"\1ou", text),
-        re.sub(r", que era [^,.!?]+, ", " ", text),
-    }
-    opening, separator, ending = text.partition(", onde foi ")
-    if separator and opening.count(" foi ") == 1 and re.fullmatch(r"[\w’-]+ foi [^.?!]+", opening):
-        variants.add(opening.split()[0] + " foi " + ending)
-    for variant in variants:
-        if candidate == variant or candidate in re.split(r"(?<=\.) ", variant):
-            return reply.strip()
-    return translation
-
-
-def validate_response(payload, sources):
+def validate_response(payload, sources, *, review=None):
     if not isinstance(payload, dict) or payload.get("status") not in {"answered", "clarify", "insufficient"}:
         raise ValueError("Invalid response status")
     answer = payload.get("answer")
@@ -62,7 +49,7 @@ def validate_response(payload, sources):
                 citation["translation"].strip() for citation in verified
             )
         else:
-            answer = " ".join(citation_reply(citation) for citation in citations)
+            answer = reviewed_answer(citations, review)
     if payload["status"] == "insufficient":
         answer = "Não consegui confirmar isso nos trechos que encontrei."
         if verified:

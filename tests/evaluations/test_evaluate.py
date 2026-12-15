@@ -212,3 +212,34 @@ def test_evaluator_keeps_stages_and_validates_answer(tmp_path, monkeypatch, caps
     assert result['status_match'] is True
     assert result['stages']['retrieval']
     assert result['result']['citations'][0]['translation'] == 'Frodo levou o anel.'
+
+
+@pytest.mark.parametrize('reported', [True, False])
+def test_review_usage_and_accepted_segments_are_recorded(monkeypatch, reported):
+    source = Source('Example', 1, 'Lina found the key.')
+    case = {'id': 'key', 'question': 'Quem achou a chave?', 'review_guidance': 'Check the finder.'}
+    citation = dict(source=0, excerpt=source.text, translation='Lina encontrou a chave.', reply='Foi Lina quem achou a chave.')
+    usage = dict(prompt_tokens=100, completion_tokens=10, prompt_tokens_details={})
+
+    def prepare(key, question, record):
+        record(usage)
+        return dict(decision='allow', question='Who found the key?')
+
+    def complete(key, question, context, record):
+        record(usage)
+        return dict(status='answered', answer='Lina.', citations=[citation])
+
+    def review(key, pairs, record):
+        if reported:
+            record(usage)
+            return {0}
+        return set()
+
+    monkeypatch.setattr(evaluate, 'prepare_question_with_kimi', prepare)
+    monkeypatch.setattr(evaluate, 'complete_with_kimi', complete)
+    monkeypatch.setattr(evaluate, 'review_with_kimi', review)
+    result, cost = evaluate.evaluate_case(case, [source], split_sources([source]), 'fake')
+    assert result['stages']['supported_reply_ids'] == ([0] if reported else [])
+    assert result['result']['answer'] == citation['reply' if reported else 'translation']
+    assert result['usage'][-1]['stage'] == 'review'
+    assert result['estimated_usd'] == ('0.0009' if reported else None)

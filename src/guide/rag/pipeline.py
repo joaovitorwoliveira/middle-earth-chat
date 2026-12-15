@@ -10,7 +10,7 @@ from guide.sources import Source
 
 
 def run_question(question, sources, prepare, complete, observe=lambda stage, value: None, retrieve=retrieve_sources,
-                 *, history_truncated=False):
+                 *, history_truncated=False, review=None):
     def screen(text):
         with stage('guide.screening') as span:
             prepared = expired_question(text) if history_truncated else None
@@ -36,7 +36,7 @@ def run_question(question, sources, prepare, complete, observe=lambda stage, val
             return {'status': 'insufficient', 'answer': 'Não encontrei trechos relevantes nas fontes disponíveis.', 'citations': []}
         observe('answer_started', None)
         with stage('guide.answer'):
-            return answer_question(resolved_question, selected, complete)
+            return answer_question(resolved_question, selected, complete, review=review)
 
     with stage('guide.question') as span, tracing_context(enabled=False):
         route = RunnableBranch(

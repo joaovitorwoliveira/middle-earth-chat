@@ -34,7 +34,7 @@ def client(monkeypatch, tmp_path):
         yield client
 
 
-def provider(monkeypatch, decision='allow', **overrides):
+def provider(monkeypatch, decision='allow', verdict=None, **overrides):
     calls = []
     payload = dict(status='answered', answer='Unverified text', false_premise=False, citations=[FIRST, SECOND])
     payload.update(overrides)
@@ -50,6 +50,10 @@ def provider(monkeypatch, decision='allow', **overrides):
             stream = ''.join(f'data: {json.dumps(event)}\n\n' for event in events) + 'data: [DONE]\n\n'
             return io.BytesIO(stream.encode())
         result = payload
+        if data['max_completion_tokens'] == 900:
+            if isinstance(verdict, Exception):
+                raise verdict
+            result = verdict
         if data['max_completion_tokens'] == 600:
             result = {'decision': decision, 'question': 'Who?' if decision == 'allow' else None}
         return io.BytesIO(json.dumps({'choices': [{'message': {'content': json.dumps(result)}}]}).encode())
@@ -174,18 +178,43 @@ def test_disconnect_after_first_preview_stops_reading_the_provider(client, monke
     assert len(calls) == 2
 
 
-def test_stream_and_json_share_citation_replies_and_fallback(client, monkeypatch):
-    calls = provider(monkeypatch, citations=[
-        dict(FIRST, reply='Foi Aulë quem criou os Anões.'),
+def test_stream_and_json_review_once_each_after_showing_only_translations(client, monkeypatch):
+    monkeypatch.setenv('GUIDE_REQUEST_LIMIT', '6')
+    calls = provider(monkeypatch, verdict={'supported': [0]}, citations=[
+        dict(FIRST, reply='Os Anões foram criados por Aulë.'),
         dict(SECOND, reply='Melkor forjou Angainor.'),
     ])
     events = ask(client)
     result = client.post('/api/ask', json=QUESTION).json()
     assert events[-3:] == [
-        ('preview', 'Foi Aulë quem criou os Anões.'),
-        ('preview', 'Foi Aulë quem criou os Anões. Aulë forjou Angainor.'),
+        ('preview', FIRST['translation']),
+        ('preview', 'Aulë criou os Anões. Aulë forjou Angainor.'),
         ('final', result),
     ]
-    assert result['answer'] == events[-2][1]
+    assert result['answer'] == 'Os Anões foram criados por Aulë. Aulë forjou Angainor.'
     assert result['citations'][0]['translation'] == FIRST['translation']
-    assert len(calls) == 4
+    assert len(calls) == 6
+    for request in (calls[2], calls[5]):
+        assert json.loads(request['messages'][-1]['content']) == [
+            {'id': 0, 'source': FIRST['excerpt'], 'claim': 'Os Anões foram criados por Aulë.'},
+            {'id': 1, 'source': SECOND['excerpt'], 'claim': 'Melkor forjou Angainor.'},
+        ]
+
+
+@pytest.mark.parametrize('verdict', [
+    TimeoutError(), None, {}, {'supported': '0'}, {'supported': [False]},
+    {'supported': [0, 0]}, {'supported': [0, 1]}, {'supported': [0, []]},
+])
+def test_failed_or_invalid_review_keeps_translation_and_consumes_reservation(client, monkeypatch, verdict):
+    monkeypatch.setenv('GUIDE_REQUEST_LIMIT', '3')
+    calls = provider(monkeypatch, verdict=verdict, citations=[dict(FIRST, reply='Melkor criou os Anões.')])
+    assert ask(client)[-1][1]['answer'] == FIRST['translation']
+    assert 'limite' in ask(client)[-1][1]['error']
+    assert len(calls) == 3
+
+
+def test_exhausted_review_budget_still_returns_translation(client, monkeypatch):
+    monkeypatch.setenv('GUIDE_REQUEST_LIMIT', '2')
+    calls = provider(monkeypatch, citations=[dict(FIRST, reply='Melkor criou os Anões.')])
+    assert ask(client)[-1][1]['answer'] == FIRST['translation']
+    assert len(calls) == 2
