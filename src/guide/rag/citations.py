@@ -1,3 +1,7 @@
+import json
+import re
+
+
 def validate_response(payload, sources):
     if not isinstance(payload, dict) or payload.get("status") not in {"answered", "clarify", "insufficient"}:
         raise ValueError("Invalid response status")
@@ -27,10 +31,32 @@ def validate_response(payload, sources):
     if payload["status"] == "answered":
         answer = " ".join(citation["translation"].strip() for citation in verified)
         if false_premise:
-            answer = "A premissa da pergunta não corresponde às fontes consultadas. " + answer
+            answer = "Pelo que encontrei, foi um pouco diferente. " + answer
     if payload["status"] == "insufficient":
-        answer = "Não encontrei nos trechos consultados informações suficientes para responder a toda a pergunta."
+        answer = "Não consegui confirmar isso nos trechos que encontrei."
         if verified:
-            answer += " Encontrei estes trechos relacionados: " + " ".join(citation["translation"].strip() for citation in verified)
-            answer += " Esses trechos não comprovam ausência de informação."
+            answer = " ".join(citation["translation"].strip() for citation in verified)
+            answer += " Pelos trechos que encontrei, não consegui confirmar o restante."
     return {"status": payload["status"], "answer": answer.strip(), "citations": verified}
+
+
+def citation_previews(sources, publish):
+    position = 0
+
+    def on_content(text):
+        nonlocal position
+        for match in re.finditer(r'}', text[position:]):
+            prefix = text[:position + match.end()]
+            try:
+                payload = json.loads(prefix + ']}')
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(payload, dict) or payload.get('status') != 'answered':
+                continue
+            if 'false_premise' not in payload or 'answer' not in payload or not payload.get('citations'):
+                continue
+            verified = validate_response(payload, sources)
+            publish(verified['answer'])
+        position = len(text)
+
+    return on_content

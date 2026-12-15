@@ -3,7 +3,7 @@
 !src/
 !src/guide/
 !src/guide/**/*.py
-!src/guide/static/index.html
+!src/guide/static/*
 !evaluations/
 !evaluations/*.py
 !evaluations/cases/*.json

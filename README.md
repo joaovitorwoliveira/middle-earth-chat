@@ -4,6 +4,25 @@ Middle-earth Guide is a portfolio and learning project that explores how to buil
 
 The guide uses imported local copies of Tolkien Gateway pages. For supported answers, it presents translated excerpts and links to the recorded source revisions. It can also ask for clarification or report that the available sources do not provide enough evidence. For answered questions, the model can flag a premise as contradicted; the guide adds a fixed warning before the cited translations. This classification is made by the model and can be wrong: exact excerpt validation does not prove the contradiction or translation. See [Sources](#sources) for attribution and current limitations.
 
+![Desktop chat inside an illustrated profile of Tolkien](docs/chat.webp)
+
+Press Enter to send a question or Shift+Enter for a new line. Expand **Fonte** to compare the original passage with its translation. The conversation stays visible in the tab. Only the last two answered exchanges provide context for follow-up questions. Choose **Nova conversa** to clear both the thread and its context.
+
+## Streaming replies
+
+The browser sends `POST /api/ask` with `Accept: text/event-stream`. Clients that omit this header still receive a single JSON response. Each server-sent event contains a JSON object with `type` and `data`.
+
+| Type | Data |
+| --- | --- |
+| `stage` | The active step, `screening`, `retrieval` or `answer`. The guide skips steps that the question does not need. |
+| `preview` | The answer so far, built from complete citations whose original excerpts match the selected sources. Replace the previous preview with this text. |
+| `final` | The same result object as the JSON endpoint. Only an `answered` result enters conversation history. |
+| `error` | A public error message in `data.error`. Discard the preview and keep the draft for retry. |
+
+The guide streams the answer call to Kimi and keeps screening as a single request. It waits for a complete citation and the premise flag before showing a translation. A short answer may finish before a preview appears. Matching an excerpt does not verify the translation. The guide checks the entire response again before sending `final`.
+
+Invalid input and missing configuration return HTTP errors as JSON before streaming starts. Once the stream starts, a budget or provider failure produces an `error` event. Treat a connection that ends without a terminal event as a failure. **Nova conversa** cancels the browser request. The server checks for disconnection at each progress update. A provider request already in flight can still consume its reservation.
+
 ## Project layout
 
 Start with [run_question](src/guide/rag/pipeline.py) to follow a question through the guide. The HTTP endpoint and the answer evaluator both call this function. Each supplies its own callbacks. The demo reserves a budget slot before each model request. The evaluator records token usage for the cost report.
@@ -229,6 +248,6 @@ The HTTP service and the paid answer evaluator call the same LangChain Core pipe
 3. `GuideRetriever` implements [BaseRetriever](https://reference.langchain.com/python/langchain-core/retrievers/BaseRetriever). The existing hybrid ranking selects passages. Each LangChain document carries the text, title, and revision needed for citations. An empty selection ends the request.
 4. `answer_question` sends the original question and selected passages to Kimi. The guide checks each excerpt against its source and builds the displayed answer from verified excerpts and their translations.
 
-Both model calls use [ChatPromptTemplate](https://reference.langchain.com/python/langchain-core/prompts/chat/ChatPromptTemplate) and a [BaseChatModel](https://reference.langchain.com/python/langchain-core/language_models/chat_models/BaseChatModel) adapter in `guide.llm.kimi`. The adapter keeps the existing HTTP request, model, and token limits. The evaluation callback reads the provider's token usage before the output parser checks the JSON. The parser rejects incomplete JSON. The guide still validates screening decisions and evidence separately.
+Both model calls use [ChatPromptTemplate](https://reference.langchain.com/python/langchain-core/prompts/chat/ChatPromptTemplate) and a [BaseChatModel](https://reference.langchain.com/python/langchain-core/language_models/chat_models/BaseChatModel) adapter in `guide.llm.kimi`. The adapter uses the same model and token limits for both response formats. The evaluation callback reads the provider's token usage before the output parser checks the JSON. The parser rejects incomplete JSON. The guide still validates screening decisions and evidence separately.
 
 The server reserves one budget slot before each provider call. The evaluator runs outside this budget. Both entry points preserve the OpenTelemetry stages described under [Local traces](#local-traces). The pipeline and model calls disable automatic LangSmith tracing to keep questions and source text out of hosted traces.
