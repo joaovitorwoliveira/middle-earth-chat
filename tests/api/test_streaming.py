@@ -96,7 +96,7 @@ def test_preview_includes_premise_warning_and_handles_escaped_braces(client, mon
     provider(monkeypatch, false_premise=True, citations=[citation])
     events = ask(client)
     assert events[-2] == ('preview', events[-1][1]['answer'])
-    assert events[-2][1].startswith('A premissa')
+    assert events[-2][1].startswith('Pelo que encontrei, foi um pouco diferente.')
     assert events[-2][1].endswith(citation['translation'])
 
 

@@ -43,8 +43,8 @@ def test_unsupported_and_ambiguous_questions_can_return_no_citations(sources, st
 def test_partially_supported_answer_keeps_its_uncertainty(sources):
     payload = {'status': 'insufficient', 'answer': 'Frodo levou o anel; a cor não é informada.', 'citations': [{'source': 0, 'excerpt': 'Frodo carried the ring.', 'translation': 'Frodo levou o anel.'}]}
     result = answer_question('Quem levou o anel e qual sua cor?', sources, lambda q, c: payload)
-    assert 'não comprovam ausência de informação' in result['answer']
-    assert 'trechos consultados' in result['answer']
+    assert 'não consegui confirmar o restante' in result['answer']
+    assert 'trechos que encontrei' in result['answer']
     assert result['citations'][0]['translation'] == 'Frodo levou o anel.'
 
 
@@ -65,7 +65,7 @@ def test_answer_flags_a_contradicted_premise_without_using_free_text():
     payload = {'status': 'answered', 'answer': 'Unsupported invented detail.', 'false_premise': True,
                'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Ilúvatar criou os Ainur.'}]}
     result = answer_question('Por que Melkor criou os Ainur?', [source], lambda q, c: payload)
-    assert result['answer'] == 'A premissa da pergunta não corresponde às fontes consultadas. Ilúvatar criou os Ainur.'
+    assert result['answer'] == 'Pelo que encontrei, foi um pouco diferente. Ilúvatar criou os Ainur.'
     assert result['citations'][0]['excerpt'] == source.text
 
 
@@ -85,8 +85,8 @@ def test_insufficient_evidence_does_not_add_a_contradiction_warning():
     source = Source('Example', 1, 'Ilúvatar created the Ainur.')
     payload = {'status': 'insufficient', 'answer': 'As fontes não informam.', 'false_premise': True, 'citations': []}
     result = answer_question('Qual era a cor?', [source], lambda q, c: payload)
-    assert 'premissa' not in result['answer']
-    assert 'trechos consultados' in result['answer']
+    assert 'Pelo que encontrei, foi um pouco diferente' not in result['answer']
+    assert 'trechos que encontrei' in result['answer']
 
 
 def test_answer_with_correct_premise_has_no_contradiction_warning():
@@ -100,7 +100,7 @@ def test_insufficient_response_without_citations_does_not_repeat_generated_claim
     source = Source('Example', 1, 'The stars shone brightly.')
     payload = {'status': 'insufficient', 'answer': 'An unsupported claim about all sources.', 'citations': []}
     result = answer_question('Que cor?', [source], lambda q, c: payload)
-    assert result['answer'] == 'Não encontrei nos trechos consultados informações suficientes para responder a toda a pergunta.'
+    assert result['answer'] == 'Não consegui confirmar isso nos trechos que encontrei.'
     assert result['citations'] == []
 
 
@@ -109,8 +109,8 @@ def test_partial_response_displays_verified_evidence_without_broad_absence_claim
     payload = {'status': 'insufficient', 'answer': 'A cor não aparece em fonte alguma.',
                'citations': [{'source': 0, 'excerpt': source.text, 'translation': 'Sam era jardineiro no Condado.'}]}
     result = answer_question('Qual era a ocupação de Sam e a cor do portão?', [source], lambda q, c: payload)
-    assert 'trechos consultados' in result['answer']
-    assert 'não comprovam ausência de informação' in result['answer']
+    assert 'trechos que encontrei' in result['answer']
+    assert 'não consegui confirmar o restante' in result['answer']
     assert 'fonte alguma' not in result['answer']
     assert 'Sam era jardineiro no Condado.' in result['answer']
     assert result['citations'][0]['translation'] == 'Sam era jardineiro no Condado.'
