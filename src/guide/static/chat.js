@@ -104,7 +104,6 @@ async function ask(question, signal) {
     }
     showProgress(data.answer);
     if (data.status === 'answered') remember(question, data.answer);
-    if (input.value.trim() === question) input.value = '';
   } catch {
     showProgress('Não foi possível consultar o Guia agora. Tente novamente.');
   }
@@ -114,6 +113,7 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   const question = input.value.trim();
   if (activeRequest || !question) return;
+  input.value = '';
   const controller = new AbortController();
   activeRequest = controller;
   submit.disabled = true;

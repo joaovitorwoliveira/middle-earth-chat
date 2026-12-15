@@ -23,15 +23,15 @@ body::before {
   inset: 0;
   margin: auto;
   max-width: 200dvh;
-  background: url("imagination.webp") center 42% / cover no-repeat;
+  background: url("imagination.webp") calc(50% + min(8vw, 16dvh)) calc(50% + 6dvh) / max(116%, 168dvh) auto no-repeat;
   z-index: -1;
 }
 
 main {
   position: absolute;
-  top: 21dvh;
-  left: calc(50% - min(7.5vw, 15dvh));
-  transform: translateX(-50%);
+  top: 50dvh;
+  left: 50%;
+  transform: translate(-50%, -50%);
   width: min(46vw, 86dvh);
   height: 46dvh;
   display: flex;
@@ -76,7 +76,7 @@ header, footer { text-align: center; }
 
 h1, h2 {
   margin: 0;
-  font: normal clamp(2rem, 4.6vw, 9dvh)/1.14 var(--serif);
+  font: normal clamp(2rem, 4vw, 8dvh)/1.14 var(--serif);
   letter-spacing: -.045em;
   text-shadow: 0 2px 10px #001b13;
 }
@@ -104,7 +104,7 @@ form {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 9px 10px 9px 23px;
+  padding: 6px 8px 6px 18px;
   background: #0b2822f5;
   border: 1px solid #dbb875;
   box-shadow: inset 0 1px 6px #0003, 0 6px 24px #001a1350;
@@ -120,7 +120,7 @@ textarea {
   field-sizing: content;
   min-height: 1.5em;
   max-height: 4.5em;
-  font-size: clamp(1rem, 1.32vw, 1.25rem);
+  font-size: 1rem;
 }
 
 textarea:focus-visible { outline: none; }
@@ -141,7 +141,6 @@ textarea::placeholder { color: #d4dacb; }
 #about:hover { text-decoration: underline; }
 
 main:has(article) {
-  top: 19dvh;
   height: 49dvh;
   gap: 10px;
 }
@@ -166,7 +165,7 @@ main:has(article) footer {
 }
 
 main:has(article) #about { width: 40px; background: #041f19ab; border-radius: 50%; }
-main:has(article) h1 { font-size: clamp(1.4rem, 2.3vw, 2.4rem); }
+main:has(article) h1 { font-size: clamp(1.3rem, 2vw, 2rem); }
 
 #reset {
   flex: none;
@@ -192,6 +191,7 @@ article + article { margin-top: 24px; }
 p { margin: 0; white-space: pre-wrap; }
 
 .question {
+  font-size: .9375rem;
   background: #20463c;
   border: 1px solid #91a67c55;
   border-radius: 20px 20px 4px 20px;
@@ -203,16 +203,16 @@ p { margin: 0; white-space: pre-wrap; }
 
 .speaker {
   color: var(--gold);
-  font: bold 1.1rem var(--serif);
+  font: bold 1rem var(--serif);
   margin: 0 0 4px;
 }
 
 .answer {
-  font: clamp(1.125rem, 1.55vw, 1.45rem)/1.4 var(--serif);
+  font: clamp(1.0625rem, 1.2vw, 1.1875rem)/1.45 var(--serif);
 }
 
 a, summary { color: var(--gold); text-underline-offset: 3px; }
-details { font-size: .94rem; margin-top: 5px; }
+details { font-size: .875rem; margin-top: 5px; }
 summary { cursor: pointer; padding: 5px 0; }
 details p { margin-top: 12px; color: #dddbc2; }
 blockquote { margin: 5px 0 12px; padding-left: 14px; border-left: 2px solid #af9259; }
@@ -234,12 +234,10 @@ dialog p { margin-top: 16px; }
 @media (max-aspect-ratio: 1/1), (max-width: 760px) {
   body::before {
     max-width: 74dvh;
-    background: url("imagination-mobile.webp") center / 100% 100% no-repeat;
+    background: url("imagination-mobile.webp") center bottom / 100% 109% no-repeat;
   }
 
   main, main:has(article) {
-    top: 32dvh;
-    left: 50%;
     width: min(90vw, 64dvh);
     height: 47dvh;
   }
@@ -261,9 +259,7 @@ dialog p { margin-top: 16px; }
 @media (max-height: 740px) {
   main:has(article) { gap: 5px; }
   textarea { max-height: 3em; }
-  .question { font-size: .9375rem; padding: 7px 14px; }
-  .answer { font-size: 1.125rem; }
-  form { padding: 6px 8px 6px 18px; }
+  .question { padding: 7px 14px; }
   #submit { width: 40px; height: 40px; }
 }
 
@@ -272,10 +268,8 @@ dialog p { margin-top: 16px; }
 
   main, main:has(article) {
     --edge: max(4vw, (100vw - 680px) / 2);
-    top: 0;
     width: 100%;
     height: 100dvh;
-    left: 50%;
     padding: 8px var(--edge);
     background: #041e19df;
     gap: 6px;
