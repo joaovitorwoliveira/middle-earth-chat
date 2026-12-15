@@ -22,8 +22,8 @@ body::before {
   position: fixed;
   inset: 0;
   margin: auto;
-  max-width: 200dvh;
-  background: url("imagination.webp") calc(50% + min(8vw, 16dvh)) calc(50% + 6dvh) / max(116%, 168dvh) auto no-repeat;
+  max-width: 190dvh;
+  background: url("imagination.webp") 75% top / cover no-repeat;
   z-index: -1;
 }
 
@@ -32,7 +32,7 @@ main {
   top: 50dvh;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(46vw, 86dvh);
+  width: min(36vw, 68dvh);
   height: 46dvh;
   display: flex;
   flex-direction: column;
@@ -76,7 +76,7 @@ header, footer { text-align: center; }
 
 h1, h2 {
   margin: 0;
-  font: normal clamp(2rem, 4vw, 8dvh)/1.14 var(--serif);
+  font: normal clamp(2rem, 3.55vw, 6.7dvh)/1.14 var(--serif);
   letter-spacing: -.045em;
   text-shadow: 0 2px 10px #001b13;
 }
@@ -141,7 +141,7 @@ textarea::placeholder { color: #d4dacb; }
 #about:hover { text-decoration: underline; }
 
 main:has(article) {
-  height: 49dvh;
+  height: 43dvh;
   gap: 10px;
 }
 
@@ -231,10 +231,10 @@ dialog h2 { font-size: 1.7rem; }
 dialog p { margin-top: 16px; }
 #close { float: right; width: 40px; margin: -6px -8px 0 0; }
 
-@media (max-aspect-ratio: 1/1), (max-width: 760px) {
+@media (max-aspect-ratio: 13/10), (max-width: 760px) {
   body::before {
     max-width: 74dvh;
-    background: url("imagination-mobile.webp") center bottom / 100% 109% no-repeat;
+    background: url("imagination-mobile.webp") center bottom / 100% 104% no-repeat;
   }
 
   main, main:has(article) {
@@ -264,7 +264,7 @@ dialog p { margin-top: 16px; }
 }
 
 @media (max-height: 520px) {
-  body::before { max-width: none; background-image: url("imagination.webp"); background-size: cover; }
+  body::before { background: url("imagination.webp") 75% center / cover no-repeat; max-width: 190dvh; }
 
   main, main:has(article) {
     --edge: max(4vw, (100vw - 680px) / 2);
