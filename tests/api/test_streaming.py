@@ -172,3 +172,20 @@ def test_disconnect_after_first_preview_stops_reading_the_provider(client, monke
     monkeypatch.setattr(kimi, 'urlopen', open_response)
     asyncio.run(asyncio.wait_for(disconnect(), 5))
     assert len(calls) == 2
+
+
+def test_stream_and_json_share_citation_replies_and_fallback(client, monkeypatch):
+    calls = provider(monkeypatch, citations=[
+        dict(FIRST, reply='Foi Aulë quem criou os Anões.'),
+        dict(SECOND, reply='Melkor forjou Angainor.'),
+    ])
+    events = ask(client)
+    result = client.post('/api/ask', json=QUESTION).json()
+    assert events[-3:] == [
+        ('preview', 'Foi Aulë quem criou os Anões.'),
+        ('preview', 'Foi Aulë quem criou os Anões. Aulë forjou Angainor.'),
+        ('final', result),
+    ]
+    assert result['answer'] == events[-2][1]
+    assert result['citations'][0]['translation'] == FIRST['translation']
+    assert len(calls) == 4

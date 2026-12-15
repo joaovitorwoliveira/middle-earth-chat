@@ -2,6 +2,34 @@ import json
 import re
 
 
+QUALIFIERS = set("não nunca jamais nem nenhum nenhuma ninguém nada sem talvez se poderia teria quase supostamente".split())
+
+
+def citation_reply(citation):
+    translation = citation["translation"].strip()
+    reply = citation.get("reply")
+    if not isinstance(reply, str) or not reply.strip():
+        return translation
+    text = translation.casefold()
+    if QUALIFIERS.intersection(re.findall(r"\w+", text)):
+        return translation
+    candidate = reply.strip().casefold()
+    candidate = re.sub(r"^e ", "", candidate)
+    candidate = re.sub(r"^foi ([\w’-]+) quem ", r"\1 ", candidate)
+    variants = {
+        text,
+        re.sub(r"\b(?:havia conseguido|conseguiu) (\w+)ar\b", r"\1ou", text),
+        re.sub(r", que era [^,.!?]+, ", " ", text),
+    }
+    opening, separator, ending = text.partition(", onde foi ")
+    if separator and opening.count(" foi ") == 1 and re.fullmatch(r"[\w’-]+ foi [^.?!]+", opening):
+        variants.add(opening.split()[0] + " foi " + ending)
+    for variant in variants:
+        if candidate == variant or candidate in re.split(r"(?<=\.) ", variant):
+            return reply.strip()
+    return translation
+
+
 def validate_response(payload, sources):
     if not isinstance(payload, dict) or payload.get("status") not in {"answered", "clarify", "insufficient"}:
         raise ValueError("Invalid response status")
@@ -29,9 +57,12 @@ def validate_response(payload, sources):
     if payload["status"] == "answered" and not verified:
         raise ValueError("An answer requires evidence")
     if payload["status"] == "answered":
-        answer = " ".join(citation["translation"].strip() for citation in verified)
         if false_premise:
-            answer = "Pelo que encontrei, foi um pouco diferente. " + answer
+            answer = "Pelo que encontrei, foi um pouco diferente. " + " ".join(
+                citation["translation"].strip() for citation in verified
+            )
+        else:
+            answer = " ".join(citation_reply(citation) for citation in citations)
     if payload["status"] == "insufficient":
         answer = "Não consegui confirmar isso nos trechos que encontrei."
         if verified:
