@@ -99,3 +99,85 @@ def test_model_configuration_excludes_key():
     assert 'private-marker' not in repr(model)
     assert 'api_key' not in model.model_dump()
     assert 'private-marker' not in json.dumps(model.to_json())
+
+
+def stream_events(*events):
+    return io.BytesIO(b': keepalive\r\n\r\n' + b''.join(
+        b'data: ' + (event if isinstance(event, bytes) else json.dumps(event, ensure_ascii=False).encode()) + b'\r\n\r\n'
+        for event in events
+    ))
+
+
+def test_stream_notifies_before_next_delta_and_reports_usage(monkeypatch):
+    received = []
+    usage = []
+    requests = []
+    start = '{"answer":"Aulë'
+    end = ' criou os Anões."}'
+    body = stream_events(
+        {'choices': [{'delta': {'role': 'assistant', 'content': None}}]},
+        {'choices': [{'delta': {'reasoning_content': 'private'}}]},
+        {'choices': [{'delta': {'content': start}}]},
+        {'choices': [{'delta': {'content': end}}]},
+        {'choices': [{'delta': {}, 'finish_reason': 'stop'}]},
+        {'choices': [], 'usage': {'total_tokens': 15}},
+        b'[DONE]',
+    )
+
+    def send(request, timeout):
+        requests.append(json.loads(request.data))
+        return body
+
+    def observe(text):
+        if not received:
+            assert 'criou os Anões'.encode() in body.getvalue()[body.tell():]
+        received.append(text)
+
+    monkeypatch.setattr(kimi, 'urlopen', send)
+    result = kimi.request_kimi('test-key', SYSTEM_PROMPT, {}, 1200, usage.append, on_content=observe)
+    assert len(requests) == 1 and requests[0]['stream'] is True
+    assert received == [start, start + end]
+    assert usage == [{'total_tokens': 15}]
+    assert result == {'answer': 'Aulë criou os Anões.'}
+
+
+def test_stream_validates_final_json_after_reporting_usage(monkeypatch):
+    body = stream_events(
+        {'choices': [{'delta': {'content': '{"answer":'}, 'finish_reason': 'stop'}]},
+        {'choices': [], 'usage': {'total_tokens': 3}},
+        b'[DONE]',
+    )
+    monkeypatch.setattr(kimi, 'urlopen', lambda *args, **kwargs: body)
+    usage = []
+    with pytest.raises(ValueError):
+        kimi.request_kimi('test-key', SYSTEM_PROMPT, {}, 1200, usage.append, on_content=lambda text: None)
+    assert usage == [{'total_tokens': 3}]
+
+
+@pytest.mark.parametrize('events', [
+    (),
+    (b'[DONE]',),
+    ({'choices': [{'delta': {}, 'finish_reason': 'length'}]}, b'[DONE]'),
+    ({'choices': [{'delta': {}, 'finish_reason': 'stop'}]},),
+    ({'error': {'message': 'provider failure'}}, b'[DONE]'),
+    ({'choices': [{'delta': {'content': ['invalid']}}]}, b'[DONE]'),
+    ({'choices': [{'delta': None}]}, b'[DONE]'),
+    (b'broken', b'[DONE]'),
+])
+def test_stream_rejects_broken_or_truncated_responses(monkeypatch, events):
+    body = stream_events({'choices': [{'delta': {'content': '{}'}}]}, *events)
+    monkeypatch.setattr(kimi, 'urlopen', lambda *args, **kwargs: body)
+    with pytest.raises(ValueError):
+        kimi.request_kimi('test-key', SYSTEM_PROMPT, {}, 1200, None, on_content=lambda text: None)
+
+
+def test_stream_stops_when_consumer_disconnects(monkeypatch):
+    body = stream_events({'choices': [{'delta': {'content': '{}'}}]}, b'broken')
+    monkeypatch.setattr(kimi, 'urlopen', lambda *args, **kwargs: body)
+
+    def disconnected(text):
+        raise ConnectionAbortedError()
+
+    with pytest.raises(ConnectionAbortedError):
+        kimi.request_kimi('test-key', SYSTEM_PROMPT, {}, 1200, None, on_content=disconnected)
+    assert body.closed
