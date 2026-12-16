@@ -38,3 +38,12 @@ def test_citations_on_insufficient_result_also_require_review():
     item['result']['citations'] = [{'excerpt': 'A passage', 'translation': 'Um trecho'}]
     checks = make_template([item])[0]['checks']
     assert set(checks) == {'answers_question', 'supported_by_citations', 'translation_accurate'}
+
+
+def test_conversation_review_checks_tone_and_only_checks_context_with_history():
+    first = dict(record('story:1', 'answered'), conversation_id='story', history_questions=[])
+    follow_up = dict(record('story:2', 'answered'), conversation_id='story', history_questions=['Question?'])
+    first_review, follow_up_review = make_template([first, follow_up])
+    assert 'natural_tone' in first_review['checks']
+    assert 'context_preserved' not in first_review['checks']
+    assert follow_up_review['checks'] == {**first_review['checks'], 'context_preserved': None}

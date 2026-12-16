@@ -114,3 +114,63 @@ def test_partial_response_displays_verified_evidence_without_broad_absence_claim
     assert 'fonte alguma' not in result['answer']
     assert 'Sam era jardineiro no Condado.' in result['answer']
     assert result['citations'][0]['translation'] == 'Sam era jardineiro no Condado.'
+
+
+def test_only_distinct_replies_are_reviewed_with_original_citation_ids(sources):
+    sources.append(Source('Departure', 124, 'The party set out at dawn.'))
+    citations = [
+        {'source': 0, 'excerpt': 'Frodo carried the ring.', 'translation': 'Frodo levou o anel.'},
+        {'source': 1, 'excerpt': sources[1].text, 'translation': 'O grupo partiu ao amanhecer.',
+         'reply': '  E eles saíram ao nascer do dia.  '},
+        {'source': 0, 'excerpt': 'The group departed together.', 'translation': 'O grupo partiu junto.',
+         'reply': 'E Gandalf ficou para trás.'},
+    ]
+    payload = {'status': 'answered', 'answer': 'Ignored.', 'citations': citations}
+    batches = []
+
+    def review(pairs):
+        batches.append(pairs)
+        return {1}
+
+    result = answer_question('O que aconteceu?', sources, lambda q, c: payload, review=review)
+    assert batches == [[
+        {'id': 1, 'source': sources[1].text, 'claim': 'E eles saíram ao nascer do dia.'},
+        {'id': 2, 'source': 'The group departed together.', 'claim': 'E Gandalf ficou para trás.'},
+    ]]
+    assert result['answer'] == 'Frodo levou o anel. E eles saíram ao nascer do dia. O grupo partiu junto.'
+    assert result['citations'][1]['translation'] == citations[1]['translation']
+    assert result['citations'][1]['url'] == sources[1].url
+    assert all('reply' not in citation for citation in result['citations'])
+
+
+def test_invalid_later_excerpt_prevents_review(sources):
+    first = {'source': 0, 'excerpt': 'Frodo carried the ring.', 'translation': 'Frodo levou o anel.',
+             'reply': 'O anel foi levado por Frodo.'}
+    payload = {'status': 'answered', 'answer': 'Ignored.', 'citations': [first, dict(first, excerpt='Invented excerpt.')]}
+    with pytest.raises(ValueError):
+        answer_question('Quem?', sources, lambda q, c: payload, review=lambda pairs: pytest.fail('Unexpected review'))
+
+
+@pytest.mark.parametrize('reply', [None, [], ' ', ' Frodo levou o anel. '])
+def test_invalid_or_identical_reply_skips_review(sources, reply):
+    citation = {'source': 0, 'excerpt': 'Frodo carried the ring.', 'translation': 'Frodo levou o anel.', 'reply': reply}
+    payload = {'status': 'answered', 'answer': 'Ignored.', 'citations': [citation]}
+    result = answer_question('Quem?', sources, lambda q, c: payload, review=lambda pairs: pytest.fail('Unexpected review'))
+    assert result['answer'] == citation['translation']
+
+
+def test_without_review_even_a_short_rewrite_keeps_translation(sources):
+    citation = {'source': 0, 'excerpt': 'Frodo carried the ring.', 'translation': 'Frodo levou o anel.',
+                'reply': 'Foi Frodo quem levou o anel.'}
+    payload = {'status': 'answered', 'answer': 'Ignored.', 'citations': [citation]}
+    assert answer_question('Quem?', sources, lambda q, c: payload)['answer'] == citation['translation']
+
+
+@pytest.mark.parametrize('status', ['answered', 'insufficient'])
+def test_corrections_and_partial_answers_keep_full_evidence(sources, status):
+    citation = {'source': 0, 'excerpt': 'Frodo carried the ring.', 'translation': 'Frodo levou o anel.',
+                'reply': 'Foi Frodo quem levou o anel.'}
+    payload = {'status': status, 'answer': 'Ignored.', 'false_premise': status == 'answered', 'citations': [citation]}
+    result = answer_question('Foi Sam?', sources, lambda q, c: payload, review=lambda pairs: pytest.fail('Unexpected review'))
+    assert citation['translation'] in result['answer']
+    assert citation['reply'] not in result['answer']

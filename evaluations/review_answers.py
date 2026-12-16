@@ -18,6 +18,10 @@ def make_template(records):
         seen.add(case_id)
         result = record['result']
         dimensions = DIMENSIONS if result['status'] == 'answered' or result['citations'] else DIMENSIONS[:1]
+        if 'conversation_id' in record:
+            dimensions += ('natural_tone',)
+            if record['history_questions']:
+                dimensions += ('context_preserved',)
         reviews.append({'case_id': case_id, 'question': record['question'],
                         'review_guidance': record['review_guidance'], 'result': result,
                         'checks': {dimension: None for dimension in dimensions}, 'notes': ''})

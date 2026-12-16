@@ -7,7 +7,7 @@ from pathlib import Path
 
 from evaluations import CASES_DIR
 from evaluations.cost import estimated_cost
-from guide.rag.answer import complete_with_kimi
+from guide.rag.answer import complete_with_kimi, review_with_kimi
 from guide.rag.pipeline import run_question
 from guide.rag.screening import prepare_question_with_kimi
 from guide.retrieval.chunks import split_sources
@@ -84,6 +84,14 @@ def evaluate_case(case, sources, chunks, api_key, *, history=(), history_truncat
     def complete(q, context):
         return complete_with_kimi(api_key, q, context, lambda value: usage.append({'stage': 'answer', 'usage': value}))
 
+    def review(pairs):
+        count = len(usage)
+        supported = review_with_kimi(api_key, pairs, lambda value: usage.append({'stage': 'review', 'usage': value}))
+        if len(usage) == count:
+            usage.append({'stage': 'review', 'usage': None})
+        stages['supported_reply_ids'] = sorted(supported)
+        return supported
+
     def observe(stage, value):
         nonlocal current_stage
         current_stage = stage.removesuffix('_started')
@@ -98,7 +106,7 @@ def evaluate_case(case, sources, chunks, api_key, *, history=(), history_truncat
 
     try:
         result = run_question(question, sources, prepare, complete, observe, retrieve=hybrid_retrieve,
-                              history_truncated=history_truncated)
+                              history_truncated=history_truncated, review=review)
         costs = [estimated_cost(item['usage']) for item in usage]
         cost = sum(costs, Decimal(0)) if costs and all(value is not None for value in costs) else None
         if stages.get('screening', {}).get('history_expired'):
