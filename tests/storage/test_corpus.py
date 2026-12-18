@@ -46,3 +46,51 @@ def test_duplicate_sources_rejected_without_changing_existing_corpus(tmp_path):
     with pytest.raises(ValueError):
         import_sources(path, database)
     assert {source.title for source in read_sources(database)} == {item['title'] for item in original}
+
+
+@pytest.fixture
+def existing_corpus(tmp_path):
+    original = [{'title': 'The Council of Elrond', 'revision': 1, 'text': 'Council.'},
+                {'title': 'Fellowship of the Ring', 'revision': 2, 'text': 'Fellowship.'}]
+    path, database = tmp_path / 'sources.json', tmp_path / 'corpus.db'
+    path.write_text(json.dumps(original), encoding='utf-8')
+    import_sources(path, database)
+    return path, database
+
+
+def test_add_only_preserves_existing_sources_and_accepts_retries(existing_corpus):
+    path, database = existing_corpus
+    originals = read_sources(database)
+    addition = {'title': 'The Taming of Sméagol', 'revision': 3, 'text': 'Example chapter text.'}
+    path.write_text(json.dumps([addition]), encoding='utf-8')
+
+    import_sources(path, database, add_only=True)
+    expanded = read_sources(database)
+    import_sources(path, database, add_only=True)
+
+    assert read_sources(database) == expanded
+    assert tuple(source for source in expanded if source.title != addition['title']) == originals
+    assert next(source for source in expanded if source.title == addition['title']).revision == 3
+
+
+@pytest.mark.parametrize('revision,text', [(2, 'Changed text.'), (3, 'Fellowship.')])
+def test_add_only_rejects_an_entire_conflicting_batch(existing_corpus, revision, text):
+    path, database = existing_corpus
+    originals = read_sources(database)
+    path.write_text(json.dumps([{'title': 'New page', 'revision': 4, 'text': 'Example text.'},
+                                {'title': 'Fellowship of the Ring', 'revision': revision, 'text': text}]), encoding='utf-8')
+
+    with pytest.raises(ValueError, match='already exists with different data'):
+        import_sources(path, database, add_only=True)
+
+    assert read_sources(database) == originals
+
+
+def test_add_only_requires_an_existing_corpus(tmp_path):
+    path, database = tmp_path / 'sources.json', tmp_path / 'absent.db'
+    path.write_text('[{"title":"New page","revision":1,"text":"Example text."}]', encoding='utf-8')
+
+    with pytest.raises(ValueError, match='does not exist'):
+        import_sources(path, database, add_only=True)
+
+    assert not database.exists()

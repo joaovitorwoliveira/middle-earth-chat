@@ -121,6 +121,16 @@ python3 -m guide.storage.corpus /path/to/sources.json /path/to/corpus.db
 
 Keep the JSON file and database outside the repository. The application reads the local database for each question and does not download the source pages.
 
+### Add the Third Age sources
+
+Use the [Third Age source list](docs/third-age-sources.md) to prepare a JSON file with the same `title`, `revision`, and `text` fields. The batch contains only the eight new pages. Import it into a local copy of an existing corpus:
+
+```sh
+python3 -m guide.storage.corpus --add-only /path/to/third-age-sources.json /path/to/corpus-copy.db
+```
+
+`--add-only` skips identical pages. If a title already has a different revision or text, the entire batch is rejected. The regular import command still creates a corpus or updates existing sources.
+
 ## Test
 
 ```sh
