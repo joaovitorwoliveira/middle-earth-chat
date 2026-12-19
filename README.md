@@ -195,6 +195,8 @@ Repeat `--case` to select multiple conversations. Omit it to run the entire file
 
 Use `python -m evaluations.review_answers conversation.jsonl` on the saved output. Mark `natural_tone` as a pass when the reply answers directly in idiomatic Portuguese without needless repetition. For turns with history, mark `context_preserved` as a pass when the reply follows the intended reference or asks for necessary clarification. Check support and translation separately. Compare the same turns across revisions and record elapsed time and estimated cost alongside the judgments. Regenerate older conversation review templates to include the new fields.
 
+See the [Third Age corpus comparison](docs/third-age-comparison.md) for the paired answer evaluation with 30 and 38 sources, including reproduction steps.
+
 ## Sources
 
 The sources include editorial text of the Tolkien Gateway pages [The Council of Elrond](https://tolkiengateway.net/wiki/The_Council_of_Elrond) and [Fellowship of the Ring](https://tolkiengateway.net/wiki/Fellowship_of_the_Ring). Additional imported pages can include Silmarillion chapters. Tolkien Gateway content is available under [CC BY-SA 4.0](https://tolkiengateway.net/wiki/Tolkien_Gateway:Copyrights), unless otherwise noted. The application links to the revision recorded during import.
