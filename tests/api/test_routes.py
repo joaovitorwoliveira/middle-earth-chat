@@ -285,3 +285,75 @@ def test_invalid_budget_limit_disables_the_demo(client, monkeypatch, limit):
     response = client.post('/api/ask', json={'question': 'Frodo?'})
     assert response.status_code == 503
     assert 'configurada' in response.json()['error']
+
+
+@pytest.mark.parametrize('env_name, value', [
+    ('GUIDE_VISITOR_LIMIT', '0'),
+    ('GUIDE_VISITOR_LIMIT', 'abc'),
+    ('GUIDE_VISITOR_WINDOW_SECONDS', '0'),
+    ('GUIDE_VISITOR_WINDOW_SECONDS', 'abc'),
+])
+def test_invalid_visitor_limit_config_disables_the_demo(client, monkeypatch, env_name, value):
+    monkeypatch.setenv(env_name, value)
+    response = client.post('/api/ask', json={'question': 'Frodo?'})
+    assert response.status_code == 503
+    assert 'configurada' in response.json()['error']
+
+
+def test_visitor_rate_limit_blocks_after_quota_without_calling_provider(tmp_path, monkeypatch):
+    monkeypatch.setenv('MOONSHOT_API_KEY', 'test-key')
+    monkeypatch.setenv('GUIDE_BUDGET_PATH', str(tmp_path / 'budget.db'))
+    monkeypatch.setenv('GUIDE_CORPUS_PATH', str(tmp_path / 'corpus.db'))
+    monkeypatch.setenv('GUIDE_REQUEST_LIMIT', '20')
+    monkeypatch.setenv('GUIDE_VISITOR_LIMIT', '2')
+    monkeypatch.setenv('GUIDE_VISITOR_WINDOW_SECONDS', '86400')
+    monkeypatch.setenv('GUIDE_TRUST_CLOUDFLARE_HEADER', '1')
+    monkeypatch.setattr(service, 'hybrid_retrieve', retrieve_sources)
+    monkeypatch.setattr(service, 'read_sources', lambda path: [])
+    calls = []
+
+    def prepare(key, question):
+        calls.append(question)
+        return {'decision': 'unclear', 'question': None}
+
+    monkeypatch.setattr(service, 'prepare_question_with_kimi', prepare)
+
+    with TestClient(app, client=('127.0.0.1', 50000)) as local_client:
+        bad = local_client.post('/api/ask', json={'question': ''}, headers={'CF-Connecting-IP': '203.0.113.1'})
+        assert bad.status_code == 400
+
+        first = local_client.post('/api/ask', json={'question': 'Um?'}, headers={'CF-Connecting-IP': '203.0.113.1'})
+        second = local_client.post('/api/ask', json={'question': 'Dois?'}, headers={'CF-Connecting-IP': '203.0.113.1'})
+        third = local_client.post(
+            '/api/ask',
+            json={'question': 'Três?'},
+            headers={'CF-Connecting-IP': '203.0.113.1', 'Accept': 'text/event-stream'},
+        )
+        other_visitor = local_client.post('/api/ask', json={'question': 'Outro?'}, headers={'CF-Connecting-IP': '203.0.113.2'})
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert third.status_code == 429
+    assert int(third.headers['retry-after']) > 0
+    assert '2 perguntas a cada 24 horas' in third.json()['error']
+    assert other_visitor.status_code == 200
+    assert calls == ['Um?', 'Dois?', 'Outro?']
+
+
+def test_spoofed_cloudflare_header_is_ignored_when_untrusted(tmp_path, monkeypatch):
+    monkeypatch.setenv('MOONSHOT_API_KEY', 'test-key')
+    monkeypatch.setenv('GUIDE_BUDGET_PATH', str(tmp_path / 'budget.db'))
+    monkeypatch.setenv('GUIDE_CORPUS_PATH', str(tmp_path / 'corpus.db'))
+    monkeypatch.setenv('GUIDE_REQUEST_LIMIT', '10')
+    monkeypatch.setenv('GUIDE_VISITOR_LIMIT', '1')
+    monkeypatch.setenv('GUIDE_TRUST_CLOUDFLARE_HEADER', '0')
+    monkeypatch.setattr(service, 'hybrid_retrieve', retrieve_sources)
+    monkeypatch.setattr(service, 'read_sources', lambda path: [])
+    monkeypatch.setattr(service, 'prepare_question_with_kimi', lambda key, question: {'decision': 'unclear', 'question': None})
+
+    with TestClient(app, client=('127.0.0.1', 50000)) as local_client:
+        first = local_client.post('/api/ask', json={'question': 'Um?'}, headers={'CF-Connecting-IP': '203.0.113.1'})
+        spoofed = local_client.post('/api/ask', json={'question': 'Dois?'}, headers={'CF-Connecting-IP': '203.0.113.99'})
+
+    assert first.status_code == 200
+    assert spoofed.status_code == 429
