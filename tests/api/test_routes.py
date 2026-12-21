@@ -357,3 +357,24 @@ def test_spoofed_cloudflare_header_is_ignored_when_untrusted(tmp_path, monkeypat
 
     assert first.status_code == 200
     assert spoofed.status_code == 429
+
+
+def test_visitor_rate_limit_isolates_visitors_behind_docker_bridge_proxy(tmp_path, monkeypatch):
+    monkeypatch.setenv('MOONSHOT_API_KEY', 'test-key')
+    monkeypatch.setenv('GUIDE_BUDGET_PATH', str(tmp_path / 'budget.db'))
+    monkeypatch.setenv('GUIDE_CORPUS_PATH', str(tmp_path / 'corpus.db'))
+    monkeypatch.setenv('GUIDE_REQUEST_LIMIT', '10')
+    monkeypatch.setenv('GUIDE_VISITOR_LIMIT', '1')
+    monkeypatch.setenv('GUIDE_TRUST_CLOUDFLARE_HEADER', '1')
+    monkeypatch.setattr(service, 'hybrid_retrieve', retrieve_sources)
+    monkeypatch.setattr(service, 'read_sources', lambda path: [])
+    monkeypatch.setattr(service, 'prepare_question_with_kimi', lambda key, question: {'decision': 'unclear', 'question': None})
+
+    with TestClient(app, client=('172.18.0.1', 50000)) as bridge_client:
+        visitor_a_first = bridge_client.post('/api/ask', json={'question': 'Um?'}, headers={'CF-Connecting-IP': '203.0.113.10'})
+        visitor_a_second = bridge_client.post('/api/ask', json={'question': 'Dois?'}, headers={'CF-Connecting-IP': '203.0.113.10'})
+        visitor_b_first = bridge_client.post('/api/ask', json={'question': 'Outro?'}, headers={'CF-Connecting-IP': '203.0.113.11'})
+
+    assert visitor_a_first.status_code == 200
+    assert visitor_a_second.status_code == 429
+    assert visitor_b_first.status_code == 200
