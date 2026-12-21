@@ -152,26 +152,28 @@ docker compose up -d
 docker compose logs guide
 ```
 
-Each question that reaches the pipeline creates a `guide.question` trace with child spans for screening, retrieval, and answer generation when those stages run. A nested `guide.review` span measures the optional review within the answer stage. The spans record the classification, number of retrieved chunks, result status, and error status where applicable. They do not include question or answer text, source passages, API keys, or exception details. Requests rejected before the pipeline, such as invalid input or missing configuration, do not create these spans. Console output is local; Docker may retain its logs according to its logging configuration. This setup does not export to Datadog or another network service.
+Each question that reaches the pipeline creates a `guide.question` trace with child spans for screening, retrieval, and answer generation when those stages run. A nested `guide.review` span measures the optional review within the answer stage. The spans record the classification, number of retrieved chunks, result status, and error status where applicable. They do not include question or answer text, source passages, API keys, or exception details. Requests rejected before the pipeline, such as invalid input or missing configuration, do not create these spans. Console output is local; Docker may retain its logs according to its logging configuration. This setup does not export to a remote OTLP backend.
 
 To disable tracing, unset `GUIDE_TRACE_CONSOLE` and recreate or restart the service. Existing logs remain subject to Docker's retention policy. Trace output is written to standard error, leaving evaluation JSON on standard output.
 
-### Datadog traces
+### OTLP traces
 
-Datadog export is disabled by default. To use it, you need a personal Datadog account, an API key, and the Datadog site for that account. Check the account's trial and billing terms before enabling export. Datadog receives the same trace metadata described above, not the question, answer, source text, or exception details. See [Datadog's OTLP trace documentation](https://docs.datadoghq.com/opentelemetry/setup/otlp_ingest/traces/).
+OTLP HTTP trace export is disabled by default. Enable it with `GUIDE_TRACE_OTLP=1` and standard OpenTelemetry environment variables so the guide can send traces to [Langfuse Cloud](https://langfuse.com/integrations/native/opentelemetry) or another OTLP HTTP backend. Exported spans contain the same metadata described above, without question, answer, source text, or exception details.
 
-The supported `DD_SITE` values are `datadoghq.com`, `us3.datadoghq.com`, `us5.datadoghq.com`, `datadoghq.eu`, `ap1.datadoghq.com`, and `ap2.datadoghq.com`. Use the site for your account. Export uses HTTPS and does not follow redirects. Set the key securely outside the repository; Docker environment variables may be visible to users with access to the Docker daemon. With the existing Kimi and request-limit settings configured in the same shell:
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to the backend base URL so the guide appends `/v1/traces`, or set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to the full trace URL. Pass authentication and routing headers in `OTEL_EXPORTER_OTLP_HEADERS` or `OTEL_EXPORTER_OTLP_TRACES_HEADERS` as comma-separated `key=value` pairs. Remote endpoints require `https`, `http` is allowed on loopback hosts only, and redirects are disabled. Keep credentials outside the repository. Docker environment variables may be visible to users with access to the Docker daemon.
+
+This example configures Langfuse Cloud in the EU region with the existing Kimi and budget settings in the same shell. Use `https://us.cloud.langfuse.com/api/public/otel` for the US region:
 
 ```sh
-export GUIDE_TRACE_DATADOG=1
-export DD_SITE=datadoghq.com
-read -rs DD_API_KEY
-export DD_API_KEY
+export GUIDE_TRACE_OTLP=1
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://cloud.langfuse.com/api/public/otel
+read -rs OTEL_EXPORTER_OTLP_HEADERS
+export OTEL_EXPORTER_OTLP_HEADERS
 docker compose up -d
-unset DD_API_KEY
+unset OTEL_EXPORTER_OTLP_HEADERS
 ```
 
-Replace the example `DD_SITE` with your account's site. Invalid or incomplete Datadog settings stop the application from starting when export is enabled. Spans are sent in batches and may be lost on an abrupt shutdown or network error. To disable Datadog export, unset `GUIDE_TRACE_DATADOG` and recreate the service. Console tracing remains independently configurable.
+Provide `OTEL_EXPORTER_OTLP_HEADERS` in the format `Authorization=Bearer sk-lf-...,langfuse-project-id=<project-id>,x-langfuse-ingestion-version=4`. Invalid endpoints or malformed headers stop the application from starting when `GUIDE_TRACE_OTLP=1` is enabled. Spans are sent in batches and may be lost on an abrupt shutdown or network error. To disable OTLP export, unset `GUIDE_TRACE_OTLP` and recreate the service. Console tracing remains independently configurable.
 
 ## Evaluate real answers
 
