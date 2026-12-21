@@ -1,9 +1,10 @@
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
 
-from guide.api import service
+from guide.api import routes, service
 from guide.main import app
 from guide.retrieval import embeddings
 from guide.retrieval.hybrid import retrieve_sources
@@ -24,7 +25,42 @@ def client(monkeypatch, tmp_path):
 def test_page_is_available(client):
     response = client.get('/')
     assert response.status_code == 200
+    assert response.headers['cache-control'] == 'no-cache'
+    assert response.headers['x-content-type-options'] == 'nosniff'
     assert 'Guia da Terra-média' in response.text
+
+
+def test_index_versions_static_assets_and_serves_them(client):
+    html = client.get('/').text
+    for filename in ('guide.css', 'examples.js', 'chat.js'):
+        match = re.search(rf'"(/static/{re.escape(filename)}\?v=[0-9a-f]{{12}})"', html)
+        assert match is not None, f'Expected versioned URL for {filename}'
+        asset = client.get(match.group(1))
+        assert asset.status_code == 200
+        assert asset.headers['cache-control'] == 'no-cache'
+        assert asset.content
+
+
+def test_build_index_html_updates_version_only_for_changed_asset(tmp_path):
+    (tmp_path / 'index.html').write_text(
+        '<link href="/static/guide.css"><script src="/static/examples.js"></script><script src="/static/chat.js"></script>',
+        encoding='utf-8',
+    )
+    (tmp_path / 'guide.css').write_text('body { color: #111; }', encoding='utf-8')
+    (tmp_path / 'examples.js').write_text('globalThis.GUIDE_EXAMPLES = [];', encoding='utf-8')
+    (tmp_path / 'chat.js').write_text('console.log(1);', encoding='utf-8')
+
+    first = routes.build_index_html(tmp_path)
+    (tmp_path / 'guide.css').write_text('body { color: #222; }', encoding='utf-8')
+    second = routes.build_index_html(tmp_path)
+
+    css_first = re.search(r'/static/guide\.css\?v=([0-9a-f]{12})', first).group(1)
+    css_second = re.search(r'/static/guide\.css\?v=([0-9a-f]{12})', second).group(1)
+    js_first = re.search(r'/static/chat\.js\?v=([0-9a-f]{12})', first).group(1)
+    js_second = re.search(r'/static/chat\.js\?v=([0-9a-f]{12})', second).group(1)
+
+    assert css_first != css_second
+    assert js_first == js_second
 
 
 @pytest.mark.parametrize('filename, media_types', [
@@ -47,7 +83,12 @@ def test_chat_assets_are_available(client, filename, media_types):
     response = client.get(f'/static/{filename}')
     assert response.status_code == 200
     assert response.headers['content-type'].split(';', 1)[0] in media_types
+    assert response.headers['cache-control'] == 'no-cache'
     assert response.content
+
+    revalidated = client.get(f'/static/{filename}', headers={'If-None-Match': response.headers['etag']})
+    assert revalidated.status_code == 304
+    assert revalidated.headers['cache-control'] == 'no-cache'
 
 
 def test_api_requires_explicit_budget_configuration(client, monkeypatch):
