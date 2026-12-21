@@ -28,7 +28,7 @@ where = ["src"]
 namespaces = false
 
 [tool.setuptools.package-data]
-guide = ["static/index.html", "static/*.css", "static/*.js", "static/*.webp"]
+guide = ["static/index.html", "static/*.css", "static/*.js", "static/sprites/*.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

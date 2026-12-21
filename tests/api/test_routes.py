@@ -30,8 +30,18 @@ def test_page_is_available(client):
 @pytest.mark.parametrize('filename, media_types', [
     ('guide.css', {'text/css'}),
     ('chat.js', {'text/javascript', 'application/javascript'}),
-    ('imagination.webp', {'image/webp'}),
-    ('imagination-mobile.webp', {'image/webp'}),
+    ('examples.js', {'text/javascript', 'application/javascript'}),
+    ('sprites/gandalf.svg', {'image/svg+xml'}),
+    ('sprites/gandalf-idle.svg', {'image/svg+xml'}),
+    ('sprites/gandalf-work.svg', {'image/svg+xml'}),
+    ('sprites/gandalf-2.svg', {'image/svg+xml'}),
+    ('sprites/gandalf-done.svg', {'image/svg+xml'}),
+    ('sprites/gandalf-blocked.svg', {'image/svg+xml'}),
+    ('sprites/frodo.svg', {'image/svg+xml'}),
+    ('sprites/sam.svg', {'image/svg+xml'}),
+    ('sprites/aragorn.svg', {'image/svg+xml'}),
+    ('sprites/legolas.svg', {'image/svg+xml'}),
+    ('sprites/gimli.svg', {'image/svg+xml'}),
 ])
 def test_chat_assets_are_available(client, filename, media_types):
     response = client.get(f'/static/{filename}')
