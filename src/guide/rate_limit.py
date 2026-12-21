@@ -8,6 +8,14 @@ import time
 
 
 DEFAULT_SALT = 'middle-earth-guide-visitor-v1'
+TRUSTED_PROXY_NETWORKS = (
+    ipaddress.ip_network('127.0.0.0/8'),
+    ipaddress.ip_network('::1/128'),
+    ipaddress.ip_network('10.0.0.0/8'),
+    ipaddress.ip_network('172.16.0.0/12'),
+    ipaddress.ip_network('192.168.0.0/16'),
+    ipaddress.ip_network('fc00::/7'),
+)
 
 
 @dataclass(frozen=True)
@@ -17,11 +25,14 @@ class RateLimitDecision:
     retry_after: int
 
 
-def is_loopback(host: str) -> bool:
+def is_trusted_proxy(host: str) -> bool:
     try:
-        return ipaddress.ip_address(host).is_loopback
+        address = ipaddress.ip_address(host)
     except ValueError:
         return False
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return any(address in network for network in TRUSTED_PROXY_NETWORKS)
 
 
 def normalize_ip(value: str) -> str | None:
@@ -34,7 +45,7 @@ def normalize_ip(value: str) -> str | None:
 def resolve_visitor_ip(client_host: str | None, cf_connecting_ip: str | None,
                        trust_cloudflare_header: bool) -> str:
     host = (client_host or '').strip()
-    if trust_cloudflare_header and is_loopback(host) and cf_connecting_ip:
+    if trust_cloudflare_header and is_trusted_proxy(host) and cf_connecting_ip:
         forwarded = normalize_ip(cf_connecting_ip)
         if forwarded is not None:
             return forwarded
