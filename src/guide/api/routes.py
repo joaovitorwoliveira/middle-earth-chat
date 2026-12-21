@@ -1,12 +1,14 @@
 import asyncio
+import hashlib
 import json
 import sqlite3
+from functools import lru_cache
 from http.client import HTTPException
 from pathlib import Path
 from threading import Event
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -18,11 +20,32 @@ from guide.rate_limit import VisitorRateLimit, resolve_visitor_ip, visitor_limit
 
 router = APIRouter()
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
+VERSIONED_ASSETS = ("guide.css", "examples.js", "chat.js")
+
+
+def asset_version(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+def build_index_html(static_dir: Path = STATIC_DIR) -> str:
+    html = (static_dir / "index.html").read_text(encoding="utf-8")
+    for filename in VERSIONED_ASSETS:
+        version = asset_version(static_dir / filename)
+        html = html.replace(f'"/static/{filename}"', f'"/static/{filename}?v={version}"')
+    return html
+
+
+@lru_cache(maxsize=1)
+def cached_index_html() -> str:
+    return build_index_html(STATIC_DIR)
 
 
 @router.get("/", include_in_schema=False)
 def index():
-    return FileResponse(STATIC_DIR / "index.html", headers={"X-Content-Type-Options": "nosniff"})
+    return HTMLResponse(
+        cached_index_html(),
+        headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 def generate_answer(question, settings, emit=None):
