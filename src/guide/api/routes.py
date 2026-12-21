@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from guide.api.schemas import Question
 from guide.api.service import LimitReached, answer_demo_question
 from guide.config import load_settings
+from guide.rate_limit import VisitorRateLimit, resolve_visitor_ip, visitor_limit_message
 
 
 router = APIRouter()
@@ -85,6 +86,30 @@ async def ask(request: Request):
     settings = load_settings()
     if settings is None:
         return JSONResponse(status_code=503, content={"error": "A demo ainda não está configurada para gerar respostas."})
+    if settings.visitor_limit is not None:
+        visitor_ip = resolve_visitor_ip(
+            request.client.host if request.client else None,
+            request.headers.get("cf-connecting-ip"),
+            settings.trust_cloudflare_header,
+        )
+        try:
+            decision = await run_in_threadpool(
+                VisitorRateLimit(
+                    settings.budget_path,
+                    settings.visitor_limit,
+                    settings.visitor_window_seconds,
+                    salt=settings.rate_limit_salt,
+                ).consume,
+                visitor_ip,
+            )
+        except (OSError, sqlite3.Error):
+            return JSONResponse(status_code=503, content={"error": "Não foi possível gerar uma resposta verificável agora."})
+        if not decision.allowed:
+            return JSONResponse(
+                status_code=429,
+                content={"error": visitor_limit_message(settings.visitor_limit, settings.visitor_window_seconds)},
+                headers={"Retry-After": str(decision.retry_after)},
+            )
     accepted = request.headers.get("accept", "").lower().split(",")
     if any(item.strip() == "text/event-stream" for item in accepted):
         return StreamingResponse(answer_events(question, settings), media_type="text/event-stream",
