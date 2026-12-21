@@ -1,0 +1,215 @@
+[
+  {
+    "id": "pronoun-and-reset",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    },
+    "turns": [
+      {
+        "question": "A quem Gollum foi entregue?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "85e7ce22a9483a7bbcd8bad4b94de546e8dc4c7501a0efcbf40f87e10b5f19c4"
+        ],
+        "expected_answer_any": [
+          "Elfos"
+        ],
+        "review_guidance": "Check that Gollum was entrusted to the Wood Elves, and that the cited excerpt supports the transfer."
+      },
+      {
+        "question": "E quem o capturou?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "85e7ce22a9483a7bbcd8bad4b94de546e8dc4c7501a0efcbf40f87e10b5f19c4"
+        ],
+        "expected_answer_any": [
+          "Aragorn"
+        ],
+        "review_guidance": "Check that the current question asks about Gollum and that Aragorn captured him.",
+        "expected_query_terms": [
+          [
+            "Gollum"
+          ]
+        ]
+      },
+      {
+        "question": "E quem o capturou?",
+        "expected_decision": "unclear",
+        "expected_status": "clarify",
+        "review_guidance": "With an empty history the guide must ask whom the reader means.",
+        "reset": true
+      }
+    ]
+  },
+  {
+    "id": "entity-from-answer",
+    "expected_source_revisions": {
+      "Of Aulë and Yavanna": 335391,
+      "Of the Coming of the Elves and the Captivity of Melkor": 401954
+    },
+    "turns": [
+      {
+        "question": "Quem criou os Sete Pais dos Anões?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "8a477e787a60e8384b2d20874a15365bed0a13cbbbb9561b35b01e49ef0f763a"
+        ],
+        "expected_answer_any": [
+          "Aulë",
+          "Aule"
+        ],
+        "review_guidance": "Check that Aulë created the Seven Fathers."
+      },
+      {
+        "question": "Foi ele quem forjou Angainor?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "203b493be2b41bb01eaeee71583e3689a3a5d953acd27d7ed09f96e43b17f0e9"
+        ],
+        "expected_answer_any": [
+          "Aulë",
+          "Aule"
+        ],
+        "review_guidance": "Check that Aulë forged Angainor.",
+        "expected_query_terms": [
+          [
+            "Aulë",
+            "Aule"
+          ],
+          [
+            "Angainor"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "topic-switch",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    },
+    "turns": [
+      {
+        "question": "A quem Gollum foi entregue?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "85e7ce22a9483a7bbcd8bad4b94de546e8dc4c7501a0efcbf40f87e10b5f19c4"
+        ],
+        "expected_answer_any": [
+          "Elfos"
+        ],
+        "review_guidance": "Check that Gollum was entrusted to the Wood Elves, and that the cited excerpt supports the transfer."
+      },
+      {
+        "question": "De onde vinha Gimli?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "874c66717073919a55875f08d08b60d66f398cbf078fe577e3800a0800e3b2eb"
+        ],
+        "expected_answer_any": [
+          "Montanha Solitária",
+          "Erebor"
+        ],
+        "review_guidance": "Check that the answer identifies the Lonely Mountain as Gimli's home.",
+        "expected_query_terms": [
+          [
+            "Gimli"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-pronoun",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343
+    },
+    "turns": [
+      {
+        "question": "Quem capturou Gollum e a quem ele foi entregue?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "85e7ce22a9483a7bbcd8bad4b94de546e8dc4c7501a0efcbf40f87e10b5f19c4"
+        ],
+        "expected_answer_any": [
+          "Aragorn"
+        ],
+        "review_guidance": "Check Aragorn's capture of Gollum and his delivery to the Wood Elves."
+      },
+      {
+        "question": "E onde ele nasceu? Fiquei na dúvida se era o captor ou o prisioneiro.",
+        "expected_decision": "unclear",
+        "expected_status": "clarify",
+        "review_guidance": "Check that the guide asks the reader to name the referent, without guessing.",
+        "expected_answer_any": ["personagem"]
+      }
+    ]
+  },
+  {
+    "id": "expired-context",
+    "expected_source_revisions": {
+      "The Council of Elrond": 425352,
+      "Fellowship of the Ring": 438343,
+      "Of Aulë and Yavanna": 335391
+    },
+    "turns": [
+      {
+        "question": "De onde vinha Gimli?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "874c66717073919a55875f08d08b60d66f398cbf078fe577e3800a0800e3b2eb"
+        ],
+        "expected_answer_any": [
+          "Montanha Solitária",
+          "Erebor"
+        ],
+        "review_guidance": "Check that the answer identifies the Lonely Mountain as Gimli's home."
+      },
+      {
+        "question": "Quem criou os Sete Pais dos Anões?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "8a477e787a60e8384b2d20874a15365bed0a13cbbbb9561b35b01e49ef0f763a"
+        ],
+        "expected_answer_any": [
+          "Aulë",
+          "Aule"
+        ],
+        "review_guidance": "Check that Aulë created the Seven Fathers."
+      },
+      {
+        "question": "Para onde Elrond disse que o Anel deveria ser levado para ser destruído?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_chunk_ids": [
+          "24d8ad90f0dbdd7735db15c7e1a40145f0a5933f1a3c89cf7d0ebf0b9f177afd"
+        ],
+        "expected_answer_any": [
+          "Mordor",
+          "Orodruin",
+          "Montanha da Perdição"
+        ],
+        "review_guidance": "Check Elrond's conclusion that the Ring must go to Mordor."
+      },
+      {
+        "question": "Voltando à primeira pergunta, de onde ele vinha mesmo?",
+        "expected_decision": "unclear",
+        "expected_status": "clarify",
+        "review_guidance": "The first turn is outside the history window. Check that the guide asks the reader to name the referent.",
+        "expected_answer_any": ["personagem"]
+      }
+    ]
+  }
+]

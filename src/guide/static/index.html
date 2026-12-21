@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#fafafa">
+  <title>Guia da Terra-média</title>
+  <link rel="stylesheet" href="/static/guide.css">
+  <script src="/static/examples.js" defer></script>
+  <script src="/static/chat.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img class="pixel-sprite brand-sprite" src="/static/sprites/gandalf-idle.svg" alt="" width="28" height="28">
+          <span class="brand-name">Guia da Terra-média</span>
+        </div>
+        <div class="topbar-actions">
+          <button id="reset" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Nova conversa</span>
+          </button>
+          <button id="about" type="button" aria-haspopup="dialog" aria-label="Fontes e memória" title="Fontes e memória">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+            <span class="about-label">Fontes e memória</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <section id="welcome" class="welcome" aria-label="Apresentação">
+      <div class="fellowship" aria-label="Personagens da Sociedade do Anel">
+        <img class="pixel-sprite" src="/static/sprites/gandalf.svg" alt="Gandalf" title="Gandalf" width="42" height="42">
+        <img class="pixel-sprite" src="/static/sprites/aragorn.svg" alt="Aragorn" title="Aragorn" width="42" height="42">
+        <img class="pixel-sprite" src="/static/sprites/frodo.svg" alt="Frodo" title="Frodo" width="42" height="42">
+        <img class="pixel-sprite" src="/static/sprites/sam.svg" alt="Sam" title="Sam" width="42" height="42">
+        <img class="pixel-sprite" src="/static/sprites/legolas.svg" alt="Legolas" title="Legolas" width="42" height="42">
+        <img class="pixel-sprite" src="/static/sprites/gimli.svg" alt="Gimli" title="Gimli" width="42" height="42">
+      </div>
+      <h1>Guia da Terra-média</h1>
+      <p class="subtitle">Respostas verificáveis baseadas no Tolkien Gateway, com trechos originais e tradução.</p>
+    </section>
+
+    <section id="thread" role="log" tabindex="0" aria-label="Conversa com o Guia" hidden></section>
+
+    <div class="composer-shell">
+      <form>
+        <textarea aria-label="Pergunta" id="question" rows="1" maxlength="500" required placeholder="Pergunte sobre a Terra-média…"></textarea>
+        <button id="submit" type="submit" aria-label="Enviar pergunta">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+        </button>
+      </form>
+      <p class="composer-note">Até 10 perguntas por visitante a cada 24h · mantém as 2 últimas trocas na aba</p>
+    </div>
+
+    <section id="examples" class="examples" aria-label="Conversas gravadas de exemplo">
+      <p class="examples-heading">Ou explore conversas gravadas sem usar seu limite diário</p>
+      <div id="example-list" class="example-list"></div>
+    </section>
+
+    <footer class="page-footer">
+      <span>Acervo editorial: <a href="https://tolkiengateway.net/" target="_blank" rel="noopener noreferrer">Tolkien Gateway</a> (CC BY-SA 4.0)</span>
+      <span class="footer-dot" aria-hidden="true">·</span>
+      <span>Sprites: <a href="https://github.com/joaovitorwoliveira/herdr-middle-earth" target="_blank" rel="noopener noreferrer">herdr-middle-earth</a> (MIT)</span>
+    </footer>
+  </main>
+
+  <dialog aria-labelledby="about-title">
+    <div class="dialog-header">
+      <h2 id="about-title">Fontes e memória</h2>
+      <button id="close" type="button" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p>O Guia consulta textos editoriais do Tolkien Gateway, disponíveis sob a licença
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.
+      Abra qualquer fonte na resposta para ler o trecho original, a tradução e a revisão consultada.</p>
+    <p>O Guia usa até duas trocas respondidas desta aba para entender a próxima pergunta.
+      Selecione <strong>Nova conversa</strong> para limpar o histórico e recomeçar.</p>
+    <p>Para manter a demo pública sustentável, cada visitante tem até <strong>10 perguntas a cada 24 horas</strong>.
+      As conversas gravadas de exemplo funcionam localmente e não consomem a cota.</p>
+    <p class="dialog-credit">Personagens em pixel art adaptados de
+      <a href="https://github.com/joaovitorwoliveira/herdr-middle-earth" target="_blank" rel="noopener noreferrer">herdr-middle-earth</a> (licença MIT).</p>
+  </dialog>
+</body>
+</html>

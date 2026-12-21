@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "middle-earth-guide"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.166.0",
+    "uvicorn==0.56.0",
+    "pydantic==2.14.4",
+    "requests==2.34.2",
+    "langchain-core==1.9.3",
+    "langchain-text-splitters==1.2.0",
+    "langsmith==0.16.10",
+    "snowballstemmer==3.2.1",
+    "opentelemetry-sdk==1.46.1",
+    "opentelemetry-exporter-otlp-proto-http==1.46.1",
+]
+
+[project.optional-dependencies]
+retrieval = ["fastembed==0.8.1"]
+test = ["pytest==9.2.0", "httpx2==2.18.1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+guide = ["static/index.html", "static/*.css", "static/*.js", "static/sprites/*.svg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

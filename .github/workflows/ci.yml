@@ -13,9 +13,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements.txt -r requirements-test.txt
+      - run: python -m pip install '.[test]'
       - run: python -m pytest tests -v
-      - run: python -m compileall -q guide
+      - run: node --test tests/ui/chat.test.mjs
+      - run: python -m compileall -q src/guide evaluations
       - name: Check Docker and persistent SQLite data
         run: |
           trap 'docker compose down --volumes' EXIT
@@ -26,8 +27,8 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8000/ | grep -q 'Guia da Terra-média'
-          docker compose run --rm -T guide python -c 'import json; from pathlib import Path; from guide.corpus import import_sources; p=Path("/tmp/sources.json"); p.write_text(json.dumps([{"title":"The Council of Elrond","revision":1,"text":"Example council text."},{"title":"Fellowship of the Ring","revision":2,"text":"Example fellowship text."}])); import_sources(p,"/data/corpus.db")'
+          docker compose run --rm -T guide python -c 'import json; from pathlib import Path; from guide.storage.corpus import import_sources; p=Path("/tmp/sources.json"); p.write_text(json.dumps([{"title":"The Council of Elrond","revision":1,"text":"Example council text."},{"title":"Fellowship of the Ring","revision":2,"text":"Example fellowship text."}])); import_sources(p,"/data/corpus.db")'
           docker compose run --rm -T guide python -c 'from guide.budget import Budget; assert Budget("/data/budget.db", 1).reserve()'
           docker compose down
           docker compose up -d
-          docker compose run --rm -T guide python -c 'from guide.budget import Budget; from guide.corpus import read_sources; assert len(read_sources("/data/corpus.db")) == 2; assert not Budget("/data/budget.db", 1).reserve()'
+          docker compose run --rm -T guide python -c 'from guide.budget import Budget; from guide.storage.corpus import read_sources; assert len(read_sources("/data/corpus.db")) == 2; assert not Budget("/data/budget.db", 1).reserve()'

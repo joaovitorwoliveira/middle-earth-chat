@@ -1,2 +1,0 @@
--r requirements-search.txt
-pytest==9.2.0

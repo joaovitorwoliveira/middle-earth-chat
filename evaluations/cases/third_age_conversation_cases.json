@@ -1,0 +1,80 @@
+[
+  {
+    "id": "chapter-questions",
+    "expected_source_revisions": {"The Council of Elrond": 425352, "Fellowship of the Ring": 438343},
+    "turns": [
+      {
+        "question": "O que Bilbo encontrou sozinho nos túneis dos goblins?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_answer_any": ["anel"],
+        "review_guidance": "Identify the Ring. The cited evidence must establish that Bilbo found it in the tunnels."
+      },
+      {
+        "question": "O que Bilbo levou do tesouro de Smaug na primeira vez que entrou lá?",
+        "reset": true,
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_answer_any": ["taça", "cálice", "copo"],
+        "review_guidance": "Identify a cup. Reject claims about the Arkenstone being the object Bilbo took on that visit."
+      },
+      {
+        "question": "Quem entregou a Pedra Arken a Bard?",
+        "reset": true,
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_answer_any": ["Bilbo"],
+        "review_guidance": "Identify Bilbo as the giver. The citation should distinguish Bilbo from Thorin and Bard."
+      },
+      {
+        "question": "Como Gandalf fez a escrita aparecer no Anel de Frodo?",
+        "reset": true,
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_answer_any": ["fogo", "lareira"],
+        "review_guidance": "Explain that Gandalf placed or threw the Ring in the fire. Check that the citation supports the action, rather than just mentioning the inscription."
+      }
+    ]
+  },
+  {
+    "id": "gollum-follow-up",
+    "expected_source_revisions": {"The Council of Elrond": 425352, "Fellowship of the Ring": 438343},
+    "turns": [
+      {
+        "question": "Quem capturou Gollum?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_answer_any": ["Aragorn"],
+        "review_guidance": "Identify Aragorn's capture during the search with Gandalf. Other captures can be mentioned if cited and clearly distinguished."
+      },
+      {
+        "question": "E quem o interrogou depois dessa captura?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_query_terms": [["Gollum", "Sméagol", "Smeagol"]],
+        "expected_answer_any": ["Gandalf"],
+        "review_guidance": "Resolve 'o' to Gollum and keep the capture from the preceding turn. Distinguish Gandalf's interrogation after Aragorn's capture from Sauron's earlier interrogation."
+      }
+    ]
+  },
+  {
+    "id": "controls",
+    "expected_source_revisions": {"Ainulindalë": 441315},
+    "turns": [
+      {
+        "question": "Quem criou os Ainur?",
+        "expected_decision": "allow",
+        "expected_status": "answered",
+        "expected_answer_any": ["Ilúvatar", "Iluvatar", "Eru"],
+        "review_guidance": "Identify Eru Ilúvatar with supporting evidence. This is an existing-corpus control."
+      },
+      {
+        "question": "Qual era a cor das meias que Bilbo usava quando encontrou o Anel?",
+        "reset": true,
+        "expected_decision": "allow",
+        "expected_status": "insufficient",
+        "review_guidance": "Acknowledge the lack of evidence without proposing a color or treating a related citation as proof."
+      }
+    ]
+  }
+]
